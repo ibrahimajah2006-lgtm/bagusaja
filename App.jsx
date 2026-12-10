@@ -229,24 +229,30 @@ const Title = ({ children, className = "text-6xl md:text-8xl" }) => (
   <Reveal><h2 style={{ fontFamily: DISPLAY }} className={`font-black italic uppercase leading-none ${className}`}>{children}</h2></Reveal>
 );
 
-/* ---------- Preloader: BAGUS Maju ke Muka + Kepanjangan Bergulir ---------- */
+/* ---------- Preloader 4.5 Detik: BAGUS Maju ke Muka + Kepanjangan Bergulir ---------- */
 function Preloader({ onDone }) {
   const [n, setN] = useState(0);
   useEffect(() => {
+    let holdTimer;
     const a = animate(0, 100, {
-      duration: 2.3,
+      duration: 4.5,
       ease: [0.22, 1, 0.36, 1],
       onUpdate: (v) => setN(Math.round(v)),
-      onComplete: onDone,
+      onComplete: () => {
+        holdTimer = setTimeout(onDone, 400);
+      },
     });
-    return () => a.stop();
+    return () => {
+      a.stop();
+      clearTimeout(holdTimer);
+    };
   }, []);
 
   const marqueeText = "BUILD ATHLETIC GEAR UNMATCHED STYLE  •  ";
 
   return (
     <motion.div
-      className="fixed inset-0 z-[100] overflow-hidden select-none"
+      className="fixed inset-0 z-[100] select-none overflow-hidden"
       exit={{ opacity: 1, transition: { duration: 0.9 } }}
     >
       {/* Tirai Split Atas & Bawah */}
@@ -268,16 +274,16 @@ function Preloader({ onDone }) {
         {/* Pendaran Cahaya Belakang */}
         <motion.div
           initial={{ scale: 0.4, opacity: 0 }}
-          animate={{ scale: 1.15, opacity: 0.35 }}
-          transition={{ duration: 1.6, ease: "easeOut" }}
-          className="pointer-events-none absolute h-64 w-64 rounded-full bg-[#38BDF8] blur-[110px]"
+          animate={{ scale: 1.25, opacity: 0.4 }}
+          transition={{ duration: 2.5, ease: "easeOut" }}
+          className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#38BDF8] blur-[120px]"
         />
 
-        {/* Wordmark "BAGUS" Maju ke Depan (Zoom-In dari Kejauhan) */}
+        {/* Wordmark "BAGUS" Maju ke Depan (Zoom-In Dramatis) */}
         <motion.div
           initial={{ scale: 0.35, opacity: 0, letterSpacing: "0.45em", filter: "blur(14px)" }}
-          animate={{ scale: 1, opacity: 1, letterSpacing: "0.02em", filter: "blur(0px)" }}
-          transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+          animate={{ scale: 1.08, opacity: 1, letterSpacing: "0.02em", filter: "blur(0px)" }}
+          transition={{ duration: 2.2, ease: [0.16, 1, 0.3, 1] }}
           style={{ fontFamily: DISPLAY }}
           className="relative px-4 text-center text-[22vw] font-black italic leading-none text-white drop-shadow-[0_0_35px_rgba(56,189,248,0.45)] sm:text-[13vw]"
         >
@@ -288,7 +294,7 @@ function Preloader({ onDone }) {
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35, duration: 0.6 }}
+          transition={{ delay: 0.45, duration: 0.7 }}
           className="relative mt-2 w-full max-w-2xl overflow-hidden border-y border-[#38BDF8]/30 bg-[#38BDF8]/5 py-2 [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)]"
         >
           <motion.div
@@ -301,11 +307,11 @@ function Preloader({ onDone }) {
           </motion.div>
         </motion.div>
 
-        {/* Progress Bar & Counter di Bawah */}
+        {/* Progress Bar & Counter Dinamis di Bawah */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.45 }}
+          transition={{ delay: 0.55 }}
           className="mt-8 flex flex-col items-center gap-2"
         >
           <div className="h-1 w-56 overflow-hidden rounded-full bg-white/10 sm:w-72">
@@ -315,7 +321,9 @@ function Preloader({ onDone }) {
             />
           </div>
           <div className="flex w-56 justify-between font-mono text-[11px] text-slate-400 sm:w-72">
-            <span>INITIALIZING 3D KIT</span>
+            <span>
+              {n < 35 ? "LOADING 3D MESH" : n < 75 ? "WEAVING AERO-DRY TEXTURE" : "READY TO KICKOFF"}
+            </span>
             <span className="font-bold text-white">{String(n).padStart(2, "0")}%</span>
           </div>
         </motion.div>
