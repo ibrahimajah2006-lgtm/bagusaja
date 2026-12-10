@@ -190,13 +190,13 @@ function Rig({ mode, goal, mouse }) {
     const wide = size.width >= 900;
     const [fx, fy] = wide
       ? { hero: [0.22, 0.02], tech: [0.22, 0], catalog: [-0.17, 0], order: [0, 0] }[mode]
-      : { hero: [0, 0.17], tech: [0, -0.2], catalog: [0, -0.17], order: [0, 0] }[mode];
+      : { hero: [0, 0.14], tech: [0, -0.22], catalog: [0, -0.22], order: [0, 0] }[mode];
     off.current[0] += (fx - off.current[0]) * k;
     off.current[1] += (fy - off.current[1]) * k;
     camera.setViewOffset(size.width, size.height, -off.current[0] * size.width, -off.current[1] * size.height, size.width, size.height);
 
     const s = new THREE.Spherical().setFromVector3(camera.position);
-    const far = wide ? 6.6 : 8.8;
+    const far = wide ? 6.6 : 9.4;
     let theta, phi = Math.PI / 2, r = far;
     if (mode === "hero") {
       theta = -0.55 + Math.sin(clock.elapsedTime * 0.4) * 0.35 + mouse.current[0] * 0.25;
@@ -204,7 +204,7 @@ function Rig({ mode, goal, mouse }) {
     } else if (mode === "tech") {
       const el = document.getElementById("tech").getBoundingClientRect();
       theta = 0.2 + THREE.MathUtils.clamp(-el.top / el.height, 0, 1) * 2.2;
-      r = wide ? 3.7 : 5.5;
+      r = wide ? 3.7 : 5.8;
     } else if (goal.current !== null) theta = goal.current;
     else return;
 
@@ -229,7 +229,7 @@ const Title = ({ children, className = "text-6xl md:text-8xl" }) => (
   <Reveal><h2 style={{ fontFamily: DISPLAY }} className={`font-black italic uppercase leading-none ${className}`}>{children}</h2></Reveal>
 );
 
-/* ---------- Preloader 4.5 Detik: BAGUS Maju ke Muka + Kepanjangan Bergulir ---------- */
+/* ---------- Preloader 4.5 Detik (Optimized 60fps Mobile & Desktop) ---------- */
 function Preloader({ onDone }) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -265,62 +265,59 @@ function Preloader({ onDone }) {
         />
       ))}
 
-      {/* Konten Utama Preloader */}
+      {/* Konten Utama Preloader (GPU-friendly transform & opacity only) */}
       <motion.div
-        exit={{ scale: 1.35, opacity: 0, filter: "blur(8px)" }}
+        exit={{ scale: 1.3, opacity: 0 }}
         transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-        className="absolute inset-0 flex flex-col items-center justify-center text-white"
+        className="absolute inset-0 flex flex-col items-center justify-center px-4 text-white"
       >
-        {/* Pendaran Cahaya Belakang */}
-        <motion.div
-          initial={{ scale: 0.4, opacity: 0 }}
-          animate={{ scale: 1.25, opacity: 0.4 }}
-          transition={{ duration: 2.5, ease: "easeOut" }}
-          className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#38BDF8] blur-[120px]"
+        <div
+          className="pointer-events-none absolute h-64 w-64 rounded-full opacity-35"
+          style={{ background: "radial-gradient(circle, #38BDF8 0%, transparent 70%)" }}
         />
 
-        {/* Wordmark "BAGUS" Maju ke Depan (Zoom-In Dramatis) */}
+        {/* Wordmark "BAGUS" Maju ke Depan */}
         <motion.div
-          initial={{ scale: 0.35, opacity: 0, letterSpacing: "0.45em", filter: "blur(14px)" }}
-          animate={{ scale: 1.08, opacity: 1, letterSpacing: "0.02em", filter: "blur(0px)" }}
+          initial={{ scale: 0.3, opacity: 0, letterSpacing: "0.35em" }}
+          animate={{ scale: 1.05, opacity: 1, letterSpacing: "0.02em" }}
           transition={{ duration: 2.2, ease: [0.16, 1, 0.3, 1] }}
           style={{ fontFamily: DISPLAY }}
-          className="relative px-4 text-center text-[22vw] font-black italic leading-none text-white drop-shadow-[0_0_35px_rgba(56,189,248,0.45)] sm:text-[13vw]"
+          className="relative text-center text-[24vw] font-black italic leading-none text-white drop-shadow-[0_0_28px_rgba(56,189,248,0.45)] sm:text-[13vw]"
         >
           BAGUS
         </motion.div>
 
-        {/* Pita Kepanjangan yang Terus Bergulir (Infinite Marquee) */}
+        {/* Pita Kepanjangan yang Terus Bergulir */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.45, duration: 0.7 }}
-          className="relative mt-2 w-full max-w-2xl overflow-hidden border-y border-[#38BDF8]/30 bg-[#38BDF8]/5 py-2 [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)]"
+          className="relative mt-2 w-full max-w-2xl overflow-hidden border-y border-[#38BDF8]/30 bg-[#38BDF8]/5 py-2 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]"
         >
           <motion.div
             animate={{ x: ["0%", "-50%"] }}
             transition={{ repeat: Infinity, duration: 7.5, ease: "linear" }}
-            className="flex w-max whitespace-nowrap font-mono text-xs font-bold tracking-[0.28em] text-[#38BDF8] sm:text-sm"
+            className="flex w-max whitespace-nowrap font-mono text-[11px] font-bold tracking-[0.22em] text-[#38BDF8] sm:text-sm sm:tracking-[0.28em]"
           >
             <span>{marqueeText.repeat(4)}</span>
             <span>{marqueeText.repeat(4)}</span>
           </motion.div>
         </motion.div>
 
-        {/* Progress Bar & Counter Dinamis di Bawah */}
+        {/* Progress Bar & Counter Dinamis */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.55 }}
-          className="mt-8 flex flex-col items-center gap-2"
+          className="mt-8 flex w-full max-w-[260px] flex-col items-center gap-2 sm:max-w-[300px]"
         >
-          <div className="h-1 w-56 overflow-hidden rounded-full bg-white/10 sm:w-72">
+          <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
             <div
               className="h-full bg-gradient-to-r from-[#0284C7] to-[#38BDF8] shadow-[0_0_16px_#38BDF8]"
               style={{ width: `${n}%` }}
             />
           </div>
-          <div className="flex w-56 justify-between font-mono text-[11px] text-slate-400 sm:w-72">
+          <div className="flex w-full justify-between font-mono text-[10px] text-slate-400 sm:text-[11px]">
             <span>
               {n < 35 ? "LOADING 3D MESH" : n < 75 ? "WEAVING AERO-DRY TEXTURE" : "READY TO KICKOFF"}
             </span>
@@ -343,13 +340,13 @@ function Navbar({ mode, isLight }) {
     timer.current = setTimeout(() => setSmall(false), 200);
   });
   return (
-    <div className="fixed left-1/2 top-5 z-50 -translate-x-1/2">
+    <div className="fixed left-1/2 top-4 z-50 w-max max-w-[95vw] -translate-x-1/2 sm:top-5">
       <motion.nav
-        animate={{ scale: small ? 0.9 : 1, opacity: small ? 0.65 : 1 }}
-        className={`flex items-center gap-1 whitespace-nowrap rounded-full border p-1.5 text-[11px] backdrop-blur-xl transition-colors duration-500 sm:text-sm ${
+        animate={{ scale: small ? 0.92 : 1, opacity: small ? 0.7 : 1 }}
+        className={`flex items-center gap-0.5 whitespace-nowrap rounded-full border p-1 text-[11px] backdrop-blur-xl transition-colors duration-500 sm:gap-1 sm:p-1.5 sm:text-sm ${
           isLight
-            ? "border-slate-900/15 bg-white/80 text-[#090D16] shadow-[0_10px_30px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)]"
-            : "border-white/15 bg-[#090D16]/65 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25)]"
+            ? "border-slate-900/15 bg-white/85 text-[#090D16] shadow-[0_10px_30px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)]"
+            : "border-white/15 bg-[#090D16]/70 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25)]"
         }`}
       >
         <b style={{ fontFamily: DISPLAY }} className="px-2 text-base italic sm:text-xl">BAGUS</b>
@@ -416,23 +413,23 @@ const TECH = [
 function TechCard({ item: [Icon, title, text, spec], index }) {
   const ref = useRef();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "center center"] });
-  const scale = useTransform(scrollYProgress, [0, 1], [0.85, 1]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.88, 1]);
   return (
-    <div ref={ref} className="flex h-screen items-end px-4 pb-8 md:items-center md:px-16">
+    <div ref={ref} className="flex h-dvh items-end px-4 pb-6 md:items-center md:px-16 md:pb-8">
       <motion.article
         style={{ scale }}
-        className="w-full max-w-md rounded-3xl border border-slate-200/90 bg-white/90 p-7 text-[#090D16] shadow-[0_24px_60px_rgba(15,23,42,0.1)] backdrop-blur-md"
+        className="w-full max-w-md rounded-3xl border border-slate-200/90 bg-white/95 p-5 text-[#090D16] shadow-[0_24px_60px_rgba(15,23,42,0.1)] backdrop-blur-md sm:p-7"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0284C7]/10 text-[#0284C7]">
-            <Icon size={26} />
+        <div className="mb-3 flex items-center justify-between sm:mb-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0284C7]/10 text-[#0284C7] sm:h-12 sm:w-12">
+            <Icon size={24} />
           </div>
           <span className="font-mono text-xs font-bold tracking-widest text-slate-400">0{index + 1} / 03</span>
         </div>
-        <Title className="text-4xl text-[#090D16] md:text-6xl">{title}</Title>
-        <Reveal delay={0.12}><p className="mt-3 text-slate-600">{text}</p></Reveal>
+        <Title className="text-3xl text-[#090D16] sm:text-4xl md:text-6xl">{title}</Title>
+        <Reveal delay={0.12}><p className="mt-2 text-sm text-slate-600 sm:mt-3 sm:text-base">{text}</p></Reveal>
         <Reveal delay={0.24}>
-          <p className="mt-5 inline-block rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-semibold text-[#0284C7]">
+          <p className="mt-4 inline-block rounded-full bg-slate-100 px-3 py-1 font-mono text-[11px] font-semibold text-[#0284C7] sm:mt-5 sm:text-xs">
             {spec}
           </p>
         </Reveal>
@@ -444,7 +441,7 @@ function TechCard({ item: [Icon, title, text, spec], index }) {
 const SAMPLE = [["ANDI", "01", "L"], ["BIMA", "04", "M"], ["CAHYO", "07", "L"], ["DIMAS", "09", "XL"], ["EKO", "10", "M"], ["FAJAR", "11", "L"]];
 const cleanName = (v) => v.toUpperCase().slice(0, 14);
 const cleanNo = (v) => v.replace(/\D/g, "").slice(0, 2);
-const lightField = "min-h-11 min-w-0 rounded-xl border border-slate-300 bg-slate-50 px-3 text-[#090D16] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none";
+const lightField = "min-h-11 min-w-0 rounded-xl border border-slate-300 bg-slate-50 px-3 text-base text-[#090D16] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus:outline-none sm:text-sm";
 
 const SizePills = ({ value, onChange }) => (
   <div className="flex gap-1.5">
@@ -521,12 +518,12 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
   ].join("\n");
 
   return (
-    <section id="order" className="relative z-20 border-t border-slate-200 bg-[#F8FAFC] px-4 py-24 text-[#090D16]">
+    <section id="order" className="relative z-20 border-t border-slate-200 bg-[#F8FAFC] px-4 py-20 text-[#090D16] sm:py-24">
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#0284C7]">Team Sheet Builder</span>
-            <Title className="text-6xl text-[#090D16] md:text-8xl">Susun roster tim</Title>
+            <Title className="text-5xl text-[#090D16] sm:text-6xl md:text-8xl">Susun roster tim</Title>
           </div>
           <button
             type="button"
@@ -538,12 +535,12 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
           </button>
         </div>
 
-        <Reveal><p className="text-slate-600">Minimal {MIN_ORDER} pcs. XXL +{rupiah(XXL_EXTRA)}, lengan panjang +{rupiah(LONG_EXTRA)}. Diskon 5% mulai 12 pcs, 10% mulai 24 pcs.</p></Reveal>
+        <Reveal><p className="text-sm text-slate-600 sm:text-base">Minimal {MIN_ORDER} pcs. XXL +{rupiah(XXL_EXTRA)}, lengan panjang +{rupiah(LONG_EXTRA)}. Diskon 5% mulai 12 pcs, 10% mulai 24 pcs.</p></Reveal>
         <input className={`${lightField} w-full bg-white shadow-sm`} placeholder="Nama tim / klub (contoh: GARUDA FC)" aria-label="Nama tim" value={team} onChange={(e) => setTeam(e.target.value)} />
 
-        <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.06)]" onKeyDown={(e) => e.key === "Enter" && e.target.tagName === "INPUT" && add()}>
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Ketik nama & nomor di bawah — otomatis terpasang di punggung 3D</span>
+        <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-[0_12px_36px_rgba(15,23,42,0.06)] sm:p-5" onKeyDown={(e) => e.key === "Enter" && e.target.tagName === "INPUT" && add()}>
+          <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-500">
+            <span>Ketik nama & nomor — otomatis tampil di punggung 3D</span>
             {(previewPlayer.name !== DEFAULT_PLAYER.name || previewPlayer.no !== DEFAULT_PLAYER.no) && (
               <button
                 type="button"
@@ -554,7 +551,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_76px] gap-2 sm:grid-cols-[minmax(0,1fr)_84px]">
             <input
               className={lightField}
               placeholder="NAMA PUNGGUNG"
@@ -626,7 +623,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
                   isPreviewing ? "border-l-[#090D16] ring-2 ring-[#0284C7]/40" : "border-l-[#0284C7]"
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <input
                     aria-label="Nomor"
                     inputMode="numeric"
@@ -634,7 +631,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
                     onChange={(e) => edit(p.id, { no: cleanNo(e.target.value) })}
                     onBlur={() => p.no && edit(p.id, { no: p.no.padStart(2, "0") })}
                     style={{ fontFamily: DISPLAY }}
-                    className="w-16 bg-transparent text-center text-4xl font-black italic text-[#0284C7]"
+                    className="w-12 bg-transparent text-center text-3xl font-black italic text-[#0284C7] sm:w-16 sm:text-4xl"
                   />
                   <input
                     aria-label="Nama"
@@ -647,7 +644,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
                     title="Lihat nama & nomor ini di Jersey 3D"
                     aria-label={`Preview 3D ${p.name}`}
                     onClick={() => onJumpToBack({ name: p.name, no: p.no })}
-                    className={`flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition ${
+                    className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border transition ${
                       isPreviewing
                         ? "border-[#0284C7] bg-[#0284C7] text-white"
                         : "border-slate-200 bg-slate-50 text-[#0284C7] hover:bg-slate-100"
@@ -659,7 +656,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
                     type="button"
                     aria-label={`Hapus ${p.name}`}
                     onClick={() => setList((l) => l.filter((q) => q.id !== p.id))}
-                    className="flex min-h-11 min-w-11 items-center justify-center text-slate-400 hover:text-rose-500"
+                    className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-slate-400 hover:text-rose-500"
                   >
                     <Trash2 size={18} />
                   </button>
@@ -674,7 +671,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
         </AnimatePresence>
 
         {/* Kartu Ringkasan Kontras Gelap di Tengah Section Putih */}
-        <div className="space-y-3 rounded-3xl bg-[#090D16] p-6 text-white shadow-[0_20px_50px_rgba(9,13,22,0.2)]" aria-live="polite">
+        <div className="space-y-3 rounded-3xl bg-[#090D16] p-5 text-white shadow-[0_20px_50px_rgba(9,13,22,0.2)] sm:p-6" aria-live="polite">
           <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
             <span
               className="h-9 w-9 shrink-0 rounded-xl border border-white/20"
@@ -696,7 +693,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
             </span>
           </p>
           <p className="font-mono text-sm text-slate-300">{recap || "Belum ada pemain"}</p>
-          <p style={{ fontFamily: DISPLAY }} className="text-5xl font-black italic text-[#38BDF8]">{rupiah(price)}</p>
+          <p style={{ fontFamily: DISPLAY }} className="text-4xl font-black italic text-[#38BDF8] sm:text-5xl">{rupiah(price)}</p>
         </div>
 
         <a
@@ -757,7 +754,7 @@ export default function App() {
     go("catalog");
   };
 
-  const btn = "min-h-11 rounded-full px-4 text-sm font-bold text-[#090D16]";
+  const btn = "min-h-10 rounded-full px-3 text-xs font-bold text-[#090D16] sm:min-h-11 sm:px-4 sm:text-sm";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -784,10 +781,10 @@ export default function App() {
         </div>
 
         {/* SECTION 1: HERO (DARK) */}
-        <section id="hero" className="relative z-20 flex h-screen flex-col justify-start px-4 pt-28 md:justify-center md:px-16">
+        <section id="hero" className="relative z-20 flex h-dvh flex-col justify-start px-4 pt-24 sm:pt-28 md:justify-center md:px-16">
           {!loading && <>
-            <Title className="text-[26vw] text-white md:text-[13vw]">BAGUS</Title>
-            <Reveal delay={0.2}><p className="max-w-sm font-mono text-sm tracking-widest text-[#38BDF8] md:text-lg">BUILD ATHLETIC GEAR UNMATCHED STYLE</p></Reveal>
+            <Title className="text-[25vw] text-white md:text-[13vw]">BAGUS</Title>
+            <Reveal delay={0.2}><p className="max-w-sm font-mono text-xs tracking-widest text-[#38BDF8] sm:text-sm md:text-lg">BUILD ATHLETIC GEAR UNMATCHED STYLE</p></Reveal>
           </>}
         </section>
 
@@ -797,27 +794,27 @@ export default function App() {
         </section>
 
         {/* SECTION 3: 3D CATALOG (DARK) */}
-        <section id="catalog" className="relative z-20 h-[170vh] text-white">
-          <div className="sticky top-0 flex h-screen flex-col md:flex-row">
-            <div ref={setStage} className="relative h-[56%] cursor-grab touch-none active:cursor-grabbing md:h-full md:flex-1">
-              <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+        <section id="catalog" className="relative z-20 h-[165vh] text-white">
+          <div className="sticky top-0 flex h-dvh flex-col md:flex-row">
+            <div ref={setStage} className="relative h-[50%] cursor-grab touch-none active:cursor-grabbing sm:h-[55%] md:h-full md:flex-1">
+              <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5 px-2 sm:bottom-3 sm:gap-2" onPointerDown={(e) => e.stopPropagation()}>
                 <button onClick={() => view(0)} className={`${btn} bg-white`}>Front View</button>
                 <button onClick={() => view(Math.PI)} className={`${btn} bg-white`}>Back View</button>
                 <button onClick={() => { goal.current = null; setAuto(!auto); }} aria-pressed={auto} className={`${btn} ${auto ? "bg-[#38BDF8]" : "bg-white"}`}>Auto-Rotate</button>
               </div>
             </div>
             <div className="grid flex-1 grid-cols-2 content-center gap-2 p-3 md:w-96 md:flex-none md:grid-cols-1 md:p-8">
-              <div className="col-span-full flex items-center justify-between md:block">
-                <Title className="text-2xl text-white md:text-6xl">Pilih seri</Title>
-                <span className="font-mono text-[11px] text-[#38BDF8] md:mt-1 md:block">
+              <div className="col-span-full flex items-center justify-between gap-2 md:block">
+                <Title className="text-xl text-white sm:text-2xl md:text-6xl">Pilih seri</Title>
+                <span className="truncate font-mono text-[10px] text-[#38BDF8] sm:text-[11px] md:mt-1 md:block">
                   Punggung: {previewPlayer.name} #{previewPlayer.no}
                 </span>
               </div>
               {SERIES.map((s) => (
                 <motion.button key={s.id} onClick={() => setActive(s)} aria-pressed={active.id === s.id} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.95 }}
-                  className={`rounded-2xl border-2 bg-[#0F172A]/90 p-3 text-left text-white ${active.id === s.id ? "border-[#38BDF8]" : "border-white/10"}`}>
+                  className={`rounded-2xl border-2 bg-[#0F172A]/90 p-2.5 text-left text-white sm:p-3 ${active.id === s.id ? "border-[#38BDF8]" : "border-white/10"}`}>
                   <span className="mb-1 block h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.base}, ${s.alt})` }} />
-                  <span style={{ fontFamily: DISPLAY }} className="block text-lg font-black italic uppercase md:text-2xl">{s.name}</span>
+                  <span style={{ fontFamily: DISPLAY }} className="block text-base font-black italic uppercase sm:text-lg md:text-2xl">{s.name}</span>
                   <span className="font-mono text-[10px] text-slate-400 md:text-xs">Series 0{s.id}, {s.edition}</span>
                 </motion.button>
               ))}
