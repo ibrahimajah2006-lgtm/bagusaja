@@ -3,30 +3,29 @@ import { motion, AnimatePresence, MotionConfig, animate, useScroll, useTransform
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, ContactShadows, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
-import { Layers, Hash, Sparkles, Scissors, Send, Plus, Trash2, Eye, RotateCcw, FileText, Check } from "lucide-react";
+import { Layers, Hash, Sparkles, Scissors, Send, Plus, Trash2, Eye, RotateCcw, Check } from "lucide-react";
 
+/* ==================== PENGATURAN HARGA & KONTAK ==================== */
 const XXL_EXTRA = 15000;
 const LONG_EXTRA = 20000;
-const WA_NUMBER = "6285831896537"; // Nomor resmi BAGUS (+62 858-3189-6537)
+const WA_NUMBER = "6285831896537"; // +62 858-3189-6537
 const MIN_ORDER = 6;
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const DEFAULT_PLAYER = { name: "PRATAMA", no: "10" };
 
 const SERIES = [
-  { id: 1, name: "Royal Azure", edition: "Signature Home", base: "#1746A2", alt: "#38BDF8", ink: "#FFFFFF", accent: "#FACC15", price: 185000, pattern: "stripes" },
-  { id: 2, name: "Arctic Ice", edition: "Clean White Kit", base: "#FFFFFF", alt: "#1746A2", ink: "#0F172A", accent: "#38BDF8", price: 185000, pattern: "chevron" },
-  { id: 3, name: "Obsidian Pro", edition: "Midnight Edition", base: "#111827", alt: "#1746A2", ink: "#FFFFFF", accent: "#FACC15", price: 195000, pattern: "pulse" },
-  { id: 4, name: "Electric Sky", edition: "Training Series", base: "#0284C7", alt: "#0F172A", ink: "#FFFFFF", accent: "#FACC15", price: 170000, pattern: "speed" },
+  { id: 1, name: "Royal Azure", edition: "Signature Home", base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 185000 },
+  { id: 2, name: "Obsidian Slate", edition: "Pro Kit (Ref)", base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 195000 },
+  { id: 3, name: "Arctic Ice", edition: "Clean White Kit", base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 185000 },
+  { id: 4, name: "Electric Sky", edition: "Training Series", base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 170000 },
 ];
 
 const label = (s) => `Series 0${s.id} — ${s.name} (${s.edition})`;
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 
-/* Font Apple-style & Sport Display */
 const APPLE_SANS = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
 const SPORT_DISPLAY = '"Space Grotesk", "Plus Jakarta Sans", sans-serif';
 
-/* ---------- Wordmark SVG khas BAGUS (sesuai poster) ---------- */
 function BagusMark({ className = "h-6" }) {
   return (
     <span className={`inline-flex items-center gap-1.5 font-black italic tracking-tighter ${className}`} style={{ fontFamily: SPORT_DISPLAY }}>
@@ -38,23 +37,40 @@ function BagusMark({ className = "h-6" }) {
   );
 }
 
-/* ---------- Tekstur canvas prosedural (mengadopsi motif poster BAGUS) ---------- */
+/* ---------- Bump Map Pori Kain Dry-Fit (Biar Terlihat Seperti Kain Asli) ---------- */
+function makeFabricBump() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 4) {
+    for (let x = 0; x < 256; x += 4) {
+      const offset = (y % 8 === 0) ? 2 : 0;
+      g.fillStyle = "#626262";
+      g.beginPath();
+      g.arc(x + offset, y, 1.15, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(22, 26);
+  return t;
+}
+
+/* ---------- Tekstur Desain Jersey (Panel Lengkung Anatomis Seperti Referensi) ---------- */
 function makeTexture(s, side, player = DEFAULT_PLAYER) {
   const c = document.createElement("canvas");
-  const W = (c.width = 1024), H = (c.height = side === "sleeve" ? 512 : 1536);
+  const W = (c.width = 1024);
+  const H = (c.height = side === "sleeve" ? 512 : 1536);
   const g = c.getContext("2d");
+
   g.fillStyle = s.base;
   g.fillRect(0, 0, W, H);
 
-  const line = (pts, color, width) => {
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.beginPath();
-    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.stroke();
-  };
-
-  const text = (t, x, y, size, color = s.ink, maxW = 760, italic = true) => {
+  const text = (t, x, y, size, color = s.ink, maxW = 740, italic = true) => {
     g.fillStyle = color;
     g.font = `${italic ? "italic " : ""}900 ${size}px ${SPORT_DISPLAY}`;
     g.textAlign = "center";
@@ -62,59 +78,151 @@ function makeTexture(s, side, player = DEFAULT_PLAYER) {
   };
 
   if (side === "sleeve") {
-    g.fillStyle = s.alt;
-    g.fillRect(0, H - 110, W, 110);
-    g.fillStyle = s.accent;
-    g.fillRect(0, H - 135, W, 16);
+    // Pola lengkung bahu ke lengan
+    g.fillStyle = s.panel;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(W, 0);
+    g.lineTo(W, H * 0.72);
+    g.quadraticCurveTo(W * 0.5, H * 0.55, 0, H * 0.72);
+    g.closePath();
+    g.fill();
+
+    // Manset ujung lengan + garis ganda
+    g.fillStyle = s.base;
+    g.fillRect(0, H - 88, W, 88);
+    g.fillStyle = s.trim;
+    g.fillRect(0, H - 68, W, 10);
+    g.fillRect(0, H - 46, W, 10);
     return finish(c);
   }
 
-  g.globalAlpha = side === "back" ? 0.45 : 0.85;
-  for (let i = 0; i < 12; i++) {
-    if (s.pattern === "stripes") line([[i * 150 - 250, H], [i * 150 + 180, 620]], s.alt, 54);
-    if (s.pattern === "chevron") line([[0, 680 + i * 80], [512, 880 + i * 80], [W, 680 + i * 80]], s.alt, 22);
-    if (s.pattern === "pulse") {
-      const y = 760 + i * 65;
-      line([[0, y], [330, y], [400, y - 80], [500, y + 70], [570, y], [W, y]], i % 2 ? s.alt : "#38BDF8", 12);
-    }
-    if (s.pattern === "speed") line([[(i * 233) % 800, 600 + i * 65], [W, 480 + i * 65]], s.alt, 10 + (i % 3) * 10);
-  }
-  g.globalAlpha = 1;
+  // Panel lengkung sisi kiri & kanan (mengikuti gaya referensi jersey)
+  const drawSidePanels = () => {
+    // Lapisan aksen krem/trim luar
+    g.fillStyle = s.trim;
+    // Kiri
+    g.beginPath();
+    g.moveTo(0, 420);
+    g.bezierCurveTo(220, 620, 240, 1050, 195, H);
+    g.lineTo(0, H);
+    g.closePath();
+    g.fill();
+    // Kanan
+    g.beginPath();
+    g.moveTo(W, 420);
+    g.bezierCurveTo(W - 220, 620, W - 240, 1050, W - 195, H);
+    g.lineTo(W, H);
+    g.closePath();
+    g.fill();
 
-  // Panel samping & trim bawah
-  g.fillStyle = s.alt;
-  g.fillRect(0, 480, 58, H);
-  g.fillRect(W - 58, 480, 58, H);
-  g.fillStyle = s.accent;
-  g.fillRect(0, H - 42, W, 14);
+    // Lapisan utama panel bahu-rusuk
+    g.fillStyle = s.panel;
+    // Kiri atas & sisi
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(310, 0);
+    g.bezierCurveTo(180, 160, 290, 260, 240, 390);
+    g.bezierCurveTo(160, 580, 195, 1020, 145, H);
+    g.lineTo(0, H);
+    g.closePath();
+    g.fill();
+
+    // Kanan atas & sisi
+    g.beginPath();
+    g.moveTo(W, 0);
+    g.lineTo(W - 310, 0);
+    g.bezierCurveTo(W - 180, 160, W - 290, 260, W - 240, 390);
+    g.bezierCurveTo(W - 160, 580, W - 195, 1020, W - 145, H);
+    g.lineTo(W, H);
+    g.closePath();
+    g.fill();
+
+    // Garis jahitan tipis pemisah panel
+    g.strokeStyle = s.base;
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(235, 390);
+    g.bezierCurveTo(160, 580, 195, 1020, 145, H);
+    g.moveTo(W - 235, 390);
+    g.bezierCurveTo(W - 160, 580, W - 195, 1020, W - 145, H);
+    g.stroke();
+  };
+
+  drawSidePanels();
+
+  // Keliman bawah (Bottom Hem)
+  g.fillStyle = s.base;
+  g.fillRect(0, H - 36, W, 36);
+  g.strokeStyle = s.trim;
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(0, H - 34);
+  g.lineTo(W, H - 34);
+  g.stroke();
 
   if (side === "front") {
-    // Tiga garis miring khas BAGUS di dada kanan
-    for (let k = 0; k < 3; k++) {
-      line([[285 + k * 26, 355], [305 + k * 26, 305]], s.ink, 14);
-    }
-    // Emblem "B" geometris di dada kiri
-    g.fillStyle = s.ink;
+    // Segitiga inner collar di area dada atas
+    g.fillStyle = s.trim;
     g.beginPath();
-    g.roundRect(650, 290, 82, 82, 16);
+    g.moveTo(395, 0);
+    g.lineTo(629, 0);
+    g.lineTo(512, 235);
+    g.closePath();
     g.fill();
-    text("B", 691, 355, 68, s.base);
 
-    // Sub-brand & Sponsor tengah
-    text("BAGUS", 512, 470, 56, s.ink);
-    g.fillStyle = s.alt;
+    // Logo 3 garis miring BAGUS di dada kanan (kiri layar)
+    g.strokeStyle = s.ink;
+    g.lineWidth = 14;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      g.moveTo(320 + k * 24, 390);
+      g.lineTo(342 + k * 24, 338);
+      g.stroke();
+    }
+
+    // Crest / Emblem Klub di dada kiri (kanan layar)
     g.beginPath();
-    g.roundRect(162, 550, 700, 165, 28);
+    g.arc(670, 365, 54, 0, Math.PI * 2);
+    g.fillStyle = s.panel;
     g.fill();
-    text("WEAR THE BEST", 512, 660, 96, s.id === 2 ? "#FFFFFF" : s.ink);
-    text(String(s.id * 7).padStart(2, "0"), 512, 900, 165, s.ink);
+    g.lineWidth = 6;
+    g.strokeStyle = s.trim;
+    g.stroke();
+    text("BAGUS", 670, 376, 26, s.base, 90, false);
+
+    // Sponsor Tengah Utama
+    text("WEAR THE BEST", 512, 625, 76, s.ink, 540, false);
+    text("BAGUS ATHLETIC", 512, 680, 30, s.trim, 480, true);
+
+    // Authentic Woven Tag di kiri bawah (seperti di referensi)
+    g.fillStyle = "#090D16";
+    g.beginPath();
+    g.roundRect(725, H - 155, 42, 95, 6);
+    g.fill();
+    g.strokeStyle = s.trim;
+    g.lineWidth = 3;
+    g.stroke();
+    text("B", 746, H - 95, 34, s.trim, 36, true);
   } else {
     const backName = (player?.name || DEFAULT_PLAYER.name).trim() || DEFAULT_PLAYER.name;
     const backNo = (player?.no || DEFAULT_PLAYER.no).trim() || DEFAULT_PLAYER.no;
-    text("BAGUS", 512, 135, 50, s.ink);
-    text(backName, 512, 400, backName.length > 10 ? 105 : 132, s.ink);
-    text(backNo, 512, 920, 510, s.ink);
-    text("@BAGUS.SWID", 512, 1110, 46, s.accent);
+
+    // Nama Punggung
+    text(backName, 512, 355, backName.length > 10 ? 96 : 122, s.ink, 580, false);
+
+    // Nomor Punggung Besar dengan Outline Halus
+    g.font = `900 470px ${SPORT_DISPLAY}`;
+    g.textAlign = "center";
+    g.lineWidth = 14;
+    g.strokeStyle = s.base;
+    g.strokeText(backNo, 512, 860);
+    g.fillStyle = s.ink;
+    g.fillText(backNo, 512, 860);
+
+    // Wordmark bawah punggung
+    text("BAGUS", 512, 1060, 74, s.trim, 460, true);
+    text("@BAGUS.SWID", 512, 1115, 28, s.ink, 400, false);
   }
   return finish(c);
 }
@@ -126,18 +234,70 @@ function finish(canvas) {
   return t;
 }
 
-/* ---------- Geometri jersey ---------- */
-function panelGeometry(neckDepth) {
-  const geo = new THREE.PlaneGeometry(1, 1, 64, 80);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
+/* ---------- Geometri 3D Jersey Anatomis Tertutup (Torso + Kerah Polo V-Neck + Lengan) ---------- */
+function buildTorsoGeometry() {
+  const segX = 96;
+  const segY = 84;
+  const geo = new THREE.PlaneGeometry(1, 1, segX, segY);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+
   for (let i = 0; i < pos.count; i++) {
-    const u = uv.getX(i), v = uv.getY(i), s = u * 2 - 1;
-    const half = 0.96 - 0.09 * Math.sin(Math.PI * Math.min(1, v * 1.4));
-    const x = s * half, ax = Math.abs(x);
-    const top = ax < 0.38 ? 1.5 - neckDepth * (1 - (ax / 0.38) ** 2) : 1.5 - 0.37 * (ax - 0.38);
-    const z = 0.34 * Math.pow(Math.max(0, 1 - s * s), 0.4) * (1 - v ** 6);
-    pos.setXYZ(i, x, -1.5 + v * (top + 1.5), z);
+    const u = uv.getX(i); // 0..1 keliling tubuh (0 = belakang tengah, 0.5 = depan tengah, 1 = belakang tengah)
+    const v = uv.getY(i); // 0 = bawah, 1 = bahu/kerah
+
+    // Sudut melingkar penuh: theta = 0 di +Z (depan tengah)
+    const theta = (u - 0.5) * Math.PI * 2;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+
+    // Lebar & ketebalan anatomis tubuh (lebih bidang di dada, ramping di pinggang)
+    const waistTaper = 1 - 0.08 * Math.sin(Math.PI * Math.pow(v, 0.85));
+    const chestBoost = 1 + 0.08 * Math.exp(-Math.pow((v - 0.68) / 0.22, 2));
+    const rx = 0.94 * waistTaper * chestBoost;
+    const rz = 0.44 * waistTaper * chestBoost;
+
+    let x = rx * sinT;
+    let z = rz * cosT;
+
+    // Lekukan pundak turun ke arah lengan (shoulder slope)
+    const absX = Math.abs(x);
+    const shoulderDrop = absX > 0.36 ? 0.34 * Math.pow((absX - 0.36) / 0.65, 1.15) : 0;
+
+    // Lubang leher (depan V-neck lebih dalam, belakang melengkung rendah)
+    let neckCut = 0;
+    if (absX < 0.37) {
+      const nx = 1 - absX / 0.37;
+      if (cosT > 0) {
+        // V-neck depan
+        neckCut = 0.36 * Math.pow(nx, 1.35) * Math.pow(cosT, 0.7);
+      } else {
+        // Crew neck belakang
+        neckCut = 0.1 * Math.pow(nx, 1.6) * Math.pow(-cosT, 0.7);
+      }
+    }
+
+    // Keliman bawah melengkung (drop-tail hem seperti jersey bola asli)
+    const bottomHem = -1.48 - 0.09 * Math.cos(theta) * (1 - v);
+    const topY = 1.48 - shoulderDrop - neckCut;
+
+    // Sedikit lipatan kain natural di bagian perut/punggung
+    const drape = 0.014 * Math.sin(theta * 5 + v * 6) * (1 - v * 0.6);
+    x += sinT * drape;
+    z += cosT * drape;
+
+    const y = bottomHem + v * (topY - bottomHem);
+    pos.setXYZ(i, x, y, z);
+
+    // Petakan UV: separuh tengah (u: 0.25..0.75) = depan penuh (0..1), sisanya = belakang (0..1)
+    if (u >= 0.25 && u <= 0.75) {
+      uv.setXY(i, (u - 0.25) * 2, v);
+    } else {
+      const backU = u < 0.25 ? 0.5 - u * 2 : 1.5 - u * 2;
+      uv.setXY(i, backU, v);
+    }
   }
+
   geo.computeVertexNormals();
   return geo;
 }
@@ -152,29 +312,52 @@ function Jersey({ series, fontsReady, previewPlayer }) {
     return () => clearTimeout(t);
   }, [previewPlayer]);
 
+  const bumpMap = useMemo(() => makeFabricBump(), []);
+  useEffect(() => () => bumpMap.dispose(), [bumpMap]);
+
   const geo = useMemo(() => {
-    const collar = new THREE.CatmullRomCurve3(
-      [[-0.38, 1.5, 0], [0, 1.22, 0.03], [0.38, 1.5, 0], [0, 1.4, -0.03]].map((p) => new THREE.Vector3(...p)),
+    // Kerah Polo V-Neck Berlipat (Folded Collar)
+    const collarCurve = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(-0.34, 1.44, 0.05),
+        new THREE.Vector3(-0.22, 1.33, 0.29),
+        new THREE.Vector3(0, 1.13, 0.43),
+        new THREE.Vector3(0.22, 1.33, 0.29),
+        new THREE.Vector3(0.34, 1.44, 0.05),
+        new THREE.Vector3(0.24, 1.47, -0.25),
+        new THREE.Vector3(0, 1.42, -0.34),
+        new THREE.Vector3(-0.24, 1.47, -0.25),
+      ],
       true
     );
+
+    const trimCurve = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(-0.36, 1.41, 0.05),
+        new THREE.Vector3(-0.23, 1.30, 0.30),
+        new THREE.Vector3(0, 1.10, 0.44),
+        new THREE.Vector3(0.23, 1.30, 0.30),
+        new THREE.Vector3(0.36, 1.41, 0.05),
+        new THREE.Vector3(0.25, 1.44, -0.26),
+        new THREE.Vector3(0, 1.39, -0.35),
+        new THREE.Vector3(-0.25, 1.44, -0.26),
+      ],
+      true
+    );
+
     return {
-      front: panelGeometry(0.28),
-      back: panelGeometry(0.1).rotateY(Math.PI),
-      collar: new THREE.TubeGeometry(collar, 80, 0.045, 12, true),
+      torso: buildTorsoGeometry(),
+      collar: new THREE.TubeGeometry(collarCurve, 96, 0.052, 14, true),
+      collarTrim: new THREE.TubeGeometry(trimCurve, 96, 0.016, 10, true),
     };
   }, []);
 
-  const baseTex = useMemo(() => ({
-    front: makeTexture(series, "front"),
-    sleeve: makeTexture(series, "sleeve"),
-  }), [series, fontsReady]);
+  const frontTex = useMemo(() => makeTexture(series, "front"), [series, fontsReady]);
+  const sleeveTex = useMemo(() => makeTexture(series, "sleeve"), [series, fontsReady]);
+  const backTex = useMemo(() => makeTexture(series, "back", debouncedPlayer), [series, fontsReady, debouncedPlayer]);
 
-  const backTex = useMemo(
-    () => makeTexture(series, "back", debouncedPlayer),
-    [series, fontsReady, debouncedPlayer]
-  );
-
-  useEffect(() => () => Object.values(baseTex).forEach((t) => t.dispose()), [baseTex]);
+  useEffect(() => () => frontTex.dispose(), [frontTex]);
+  useEffect(() => () => sleeveTex.dispose(), [sleeveTex]);
   useEffect(() => () => backTex.dispose(), [backTex]);
   useEffect(() => { spin.current = -Math.PI * 2; }, [series]);
 
@@ -183,22 +366,63 @@ function Jersey({ series, fontsReady, previewPlayer }) {
     group.current.rotation.y = spin.current;
   });
 
-  const fabric = (map) => <meshStandardMaterial map={map} roughness={0.68} side={THREE.DoubleSide} />;
+  // Pisahkan bagian depan dan belakang menggunakan clipping plane halus agar UV depan & belakang masing-masing penuh 100%
+  const frontPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.001), []);
+  const backPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.001), []);
 
   return (
     <group ref={group}>
-      <mesh geometry={geo.front}>{fabric(baseTex.front)}</mesh>
-      <mesh geometry={geo.back}>{fabric(backTex)}</mesh>
-      <mesh geometry={geo.collar}><meshStandardMaterial color={series.ink} /></mesh>
+      {/* Torso Depan (dengan pori kain bumpMap) */}
+      <mesh geometry={geo.torso}>
+        <meshStandardMaterial
+          map={frontTex}
+          bumpMap={bumpMap}
+          bumpScale={0.012}
+          roughness={0.76}
+          metalness={0.04}
+          clippingPlanes={[frontPlane]}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Torso Belakang (dengan nama & nomor dinamis) */}
+      <mesh geometry={geo.torso}>
+        <meshStandardMaterial
+          map={backTex}
+          bumpMap={bumpMap}
+          bumpScale={0.012}
+          roughness={0.76}
+          metalness={0.04}
+          clippingPlanes={[backPlane]}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Kerah Polo V-Neck + List Garis */}
+      <mesh geometry={geo.collar} scale={[1, 1, 0.96]}>
+        <meshStandardMaterial color={series.base} roughness={0.7} />
+      </mesh>
+      <mesh geometry={geo.collarTrim} scale={[1.01, 1, 0.97]}>
+        <meshStandardMaterial color={series.trim} roughness={0.55} />
+      </mesh>
+
+      {/* Lengan Kiri & Kanan Raglan dengan Manset */}
       {[-1, 1].map((d) => (
-        <group key={d} position={[d * 1.14, 0.79, 0]} rotation={[0, 0, d * 1.0]} scale={[1, 1, 0.6]}>
+        <group key={d} position={[d * 1.08, 0.84, 0.02]} rotation={[0.06, 0, d * 0.88]} scale={[1, 1, 0.72]}>
           <mesh>
-            <cylinderGeometry args={[0.34, 0.215, 0.85, 40, 1, true]} />
-            {fabric(baseTex.sleeve)}
+            <cylinderGeometry args={[0.37, 0.24, 0.86, 48, 1, true]} />
+            <meshStandardMaterial
+              map={sleeveTex}
+              bumpMap={bumpMap}
+              bumpScale={0.012}
+              roughness={0.76}
+              side={THREE.DoubleSide}
+            />
           </mesh>
-          <mesh position={[0, -0.425, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.215, 0.022, 10, 48]} />
-            <meshStandardMaterial color={series.ink} />
+          {/* Rib Manset Bawah Lengan */}
+          <mesh position={[0, -0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.24, 0.024, 12, 48]} />
+            <meshStandardMaterial color={series.base} roughness={0.75} />
           </mesh>
         </group>
       ))}
@@ -243,7 +467,6 @@ function Rig({ mode, goal, mouse }) {
   return null;
 }
 
-/* Apple-style Clean Masked Reveal */
 const Reveal = ({ children, className = "", delay = 0 }) => (
   <motion.div initial="hide" whileInView="show" viewport={{ once: true, amount: 0.2 }} className={`overflow-hidden pb-1 ${className}`}>
     <motion.div
@@ -263,7 +486,6 @@ const Title = ({ children, className = "text-5xl md:text-7xl" }) => (
   </Reveal>
 );
 
-/* ---------- Preloader Apple-Style + Wordmark BAGUS Maju ke Muka ---------- */
 function Preloader({ onDone }) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -308,7 +530,6 @@ function Preloader({ onDone }) {
           style={{ background: "radial-gradient(circle, #1746A2 0%, transparent 70%)" }}
         />
 
-        {/* Tiga Garis Aksen Kuning Poster */}
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -318,7 +539,6 @@ function Preloader({ onDone }) {
           <span>/</span><span>/</span><span>/</span>
         </motion.div>
 
-        {/* Wordmark "BAGUS" Maju ke Muka */}
         <motion.div
           initial={{ scale: 0.35, opacity: 0, letterSpacing: "0.3em" }}
           animate={{ scale: 1.04, opacity: 1, letterSpacing: "-0.03em" }}
@@ -329,7 +549,6 @@ function Preloader({ onDone }) {
           BAGUS
         </motion.div>
 
-        {/* Kepanjangan Bergulir */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -346,7 +565,6 @@ function Preloader({ onDone }) {
           </motion.div>
         </motion.div>
 
-        {/* Apple-style Minimalist Progress Bar */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -447,7 +665,6 @@ function Backdrop({ isLight }) {
   );
 }
 
-/* Spesifikasi 01 - 04 sesuai poster BAGUS */
 const TECH = [
   [Layers, "Jersey Full Printing", "Sublimasi menyeluruh di seluruh bagian kain—warna tajam, menyatu dengan serat, dan anti pudar.", "01 • FULL SUBLIMATION"],
   [Hash, "Sponsor & NNS Printing", "Bebas pasang logo tim, sponsor, nama punggung, dan nomor sesuai identitas klub Anda.", "02 • CUSTOM NNS & SPONSOR"],
@@ -515,7 +732,7 @@ function openPrintableOrderPDF({ team, active, list, recap, total, price }) {
       .summary { background: #0b1120; color: #fff; padding: 18px 22px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; }
       .total { font-size: 24px; font-weight: 800; color: #38bdf8; }
       .note { margin-top: 18px; font-size: 12px; color: #6e6e73; text-align: center; }
-      @media print { .no-print { display: none; } body { padding: 16px; } }
+      @media print { body { padding: 16px; } }
     </style>
   </head>
   <body>
@@ -688,7 +905,6 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
           onChange={(e) => setTeam(e.target.value)}
         />
 
-        {/* Form Tambah Pemain Bergaya Kartu Apple */}
         <div
           className="space-y-4 rounded-[28px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:p-6"
           onKeyDown={(e) => e.key === "Enter" && e.target.tagName === "INPUT" && add()}
@@ -830,7 +1046,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
           <div className="flex items-center gap-3.5 rounded-2xl bg-white/[0.07] p-3.5">
             <span
               className="h-10 w-10 shrink-0 rounded-xl border border-white/20"
-              style={{ background: `linear-gradient(135deg, ${active.base} 50%, ${active.alt} 50%)` }}
+              style={{ background: `linear-gradient(135deg, ${active.base} 50%, ${active.panel} 50%)` }}
             />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold text-white">{label(active)}</p>
@@ -855,29 +1071,19 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
           </div>
         </div>
 
-        {/* Tombol Checkout: Simpan PDF & Kirim ke WhatsApp */}
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => openPrintableOrderPDF({ team, active, list, recap, total, price })}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full border border-black/15 bg-white font-semibold text-[#1D1D1F] shadow-sm transition hover:border-[#1746A2] hover:text-[#1746A2] disabled:opacity-35"
-          >
-            <FileText size={18} /> Unduh PDF Roster
-          </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={handleCheckoutWithPDF}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#1746A2] font-semibold text-white shadow-lg shadow-[#1746A2]/25 transition hover:bg-[#1E56C5] disabled:opacity-35"
-          >
-            <Send size={18} /> PDF & Kirim ke WhatsApp
-          </button>
-        </div>
+        {/* Satu Tombol Utama: Unduh PDF Roster & Langsung Kirim ke WA */}
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={handleCheckoutWithPDF}
+          className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-[#1746A2] px-6 text-base font-bold text-white shadow-lg shadow-[#1746A2]/25 transition hover:bg-[#1E56C5] disabled:opacity-35"
+        >
+          <Send size={18} /> Unduh PDF Roster & Kirim ke WA
+        </button>
 
         {pdfNotice && (
           <p className="flex items-center justify-center gap-1.5 text-center text-xs font-medium text-[#1746A2]">
-            <Check size={14} /> Lembar PDF dibuka untuk disimpan, dan WhatsApp ke +62 858-3189-6537 telah disiapkan.
+            <Check size={14} /> Lembar PDF dibuka untuk disimpan & WhatsApp ke +62 858-3189-6537 telah terbuka.
           </p>
         )}
       </div>
@@ -954,10 +1160,16 @@ export default function App() {
         <Backdrop isLight={isLight} />
 
         <div className="pointer-events-none fixed inset-0 z-10">
-          <Canvas style={{ pointerEvents: "none" }} frameloop={mode === "order" ? "never" : "always"} camera={{ position: [-3, 0, 6], fov: 38 }} dpr={[1, 2]}>
-            <ambientLight intensity={isLight ? 0.95 : 0.75} />
-            <directionalLight position={[3, 4, 5]} intensity={1.4} />
-            <directionalLight position={[-4, 2, -4]} intensity={2} color="#38BDF8" />
+          <Canvas
+            style={{ pointerEvents: "none" }}
+            frameloop={mode === "order" ? "never" : "always"}
+            camera={{ position: [-3, 0, 6], fov: 38 }}
+            dpr={[1, 2]}
+            gl={{ localClippingEnabled: true }}
+          >
+            <ambientLight intensity={isLight ? 0.95 : 0.78} />
+            <directionalLight position={[3, 5, 5]} intensity={1.45} />
+            <directionalLight position={[-4, 2, -4]} intensity={1.8} color="#38BDF8" />
             <Jersey series={active} fontsReady={fontsReady} previewPlayer={previewPlayer} />
             <Environment resolution={128}><Lightformer position={[0, 3, 4]} scale={[6, 2, 1]} /></Environment>
             <ContactShadows position={[0, -1.75, 0]} opacity={isLight ? 0.3 : 0.65} blur={2.4} scale={7} far={3} resolution={256} />
@@ -966,7 +1178,7 @@ export default function App() {
           </Canvas>
         </div>
 
-        {/* SECTION 1: HERO (ROYAL COBALT & OBSIDIAN) */}
+        {/* SECTION 1: HERO */}
         <section id="hero" className="relative z-20 flex h-dvh flex-col justify-start px-5 pt-24 sm:pt-28 md:justify-center md:px-16">
           {!loading && (
             <>
@@ -1036,7 +1248,7 @@ export default function App() {
                     active.id === s.id ? "border-[#38BDF8] bg-white/[0.12]" : "border-white/10"
                   }`}
                 >
-                  <span className="mb-1.5 block h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.base}, ${s.alt})` }} />
+                  <span className="mb-1.5 block h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.base}, ${s.panel})` }} />
                   <span className="block text-sm font-bold tracking-tight sm:text-base md:text-lg">{s.name}</span>
                   <span className="text-[11px] text-slate-400">Series 0{s.id} • {s.edition}</span>
                 </motion.button>
