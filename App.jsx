@@ -202,7 +202,7 @@ function Rig({ mode, goal, mouse }) {
     const k = 1 - Math.exp(-6 * Math.min(dt, 0.05));
     const wide = size.width >= 900;
     const [fx, fy] = wide
-      ? { hero: [0, 0.18], tech: [0.12, 0], catalog: [-0.17, 0], order: [0, 0] }[mode]
+      ? { hero: [0, 0.18], tech: [0.22, 0], catalog: [-0.17, 0], order: [0, 0] }[mode]
       : { hero: [0, 0.2], tech: [0, -0.22], catalog: [0, -0.19], order: [0, 0] }[mode];
     off.current[0] += (fx - off.current[0]) * k;
     off.current[1] += (fy - off.current[1]) * k;
@@ -349,16 +349,15 @@ function TechCard({ item: [Icon, title, text, spec], index }) {
   const ref = useRef();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "center center"] });
   const scale = useTransform(scrollYProgress, [0, 1], [0.92, 1]);
-  const y = useTransform(scrollYProgress, [0, 1], [70, 0]);
   return (
-    <div ref={ref} className="flex h-dvh items-end px-4 pb-6 md:items-center md:pl-[16vw] md:pr-8 md:pb-8">
-      <motion.article style={{ scale, y }} className="w-full max-w-md rounded-[32px] border border-white/70 bg-gradient-to-br from-white/75 via-white/45 to-white/60 p-6 text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_30px_80px_rgba(0,0,0,0.12)] backdrop-blur-2xl backdrop-saturate-150 sm:p-8">
+    <div ref={ref} className="flex h-dvh items-end px-4 pb-6 md:items-center md:px-16 md:pb-8">
+      <motion.article style={{ scale }} className="w-full max-w-md rounded-[32px] border border-white/60 bg-white/70 p-6 text-[#1D1D1F] shadow-[0_30px_80px_rgba(0,0,0,0.08)] backdrop-blur-2xl sm:p-8">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1746A2]/10 text-[#1746A2]"><Icon size={22} /></div>
           <span className="text-xs font-semibold tracking-wider text-slate-400">0{index + 1} / 0{TECH.length}</span>
         </div>
         <Title className="text-3xl sm:text-4xl md:text-5xl">{title}</Title>
-        <Reveal delay={0.1}><p className="mt-3 text-sm leading-relaxed text-[#48484D] sm:text-base">{text}</p></Reveal>
+        <Reveal delay={0.1}><p className="mt-3 text-sm leading-relaxed text-[#6E6E73] sm:text-base">{text}</p></Reveal>
         <Reveal delay={0.2}><p className="mt-5 inline-block rounded-full bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-semibold text-[#1746A2]">{spec}</p></Reveal>
       </motion.article>
     </div>
