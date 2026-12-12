@@ -203,13 +203,13 @@ function Rig({ mode, goal, mouse }) {
     const wide = size.width >= 900;
     const [fx, fy] = wide
       ? { hero: [0, 0.18], tech: [0.22, 0], catalog: [-0.17, 0], order: [0, 0] }[mode]
-      : { hero: [0, 0.2], tech: [0, -0.22], catalog: [0, -0.22], order: [0, 0] }[mode];
+      : { hero: [0, 0.2], tech: [0, -0.22], catalog: [0, -0.19], order: [0, 0] }[mode];
     off.current[0] += (fx - off.current[0]) * k;
     off.current[1] += (fy - off.current[1]) * k;
     camera.setViewOffset(size.width, size.height, -off.current[0] * size.width, -off.current[1] * size.height, size.width, size.height);
 
     const s = new THREE.Spherical().setFromVector3(camera.position);
-    let theta, phi = Math.PI / 2, r = wide ? 6.6 : 9.4;
+    let theta, phi = Math.PI / 2, r = wide ? 6.6 : 11.8;
     if (mode === "hero") {
       theta = Math.sin(clock.elapsedTime * 0.45) * 0.55 + mouse.current[0] * 0.3;
       phi += mouse.current[1] * 0.15;
@@ -232,6 +232,7 @@ function Rig({ mode, goal, mouse }) {
 }
 
 /* ==================== KOMPONEN UI ==================== */
+const sideOf = (a) => { const x = Math.abs(a); return x < 0.79 ? "Depan" : x > 2.36 ? "Belakang" : a > 0 ? "Samping Kiri" : "Samping Kanan"; };
 const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
 const Reveal = ({ children, className = "", delay = 0 }) => (
@@ -245,36 +246,51 @@ const Title = ({ children, className = "text-5xl md:text-7xl" }) => (
   <Reveal><h2 style={{ fontFamily: APPLE_SANS }} className={`font-bold tracking-[-0.035em] leading-[1.05] ${className}`}>{children}</h2></Reveal>
 );
 
-function Preloader({ onDone }) {
+function Preloader({ onDone, ready }) {
   const [n, setN] = useState(0);
+  const [done, setDone] = useState(false);
   useEffect(() => {
-    let hold;
-    const a = animate(0, 100, { duration: 4.5, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => setN(Math.round(v)), onComplete: () => { hold = setTimeout(onDone, 400); } });
-    return () => { a.stop(); clearTimeout(hold); };
+    const a = animate(0, 100, { duration: 4.5, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => setN(Math.round(v)), onComplete: () => setDone(true) });
+    return () => a.stop();
   }, []);
-  const marquee = "BUILD ATHLETIC GEAR UNMATCHED STYLE  •  WEAR THE BEST  •  ".repeat(4);
+  // tunggu font siap supaya jersey pertama langsung tampil benar (maksimal 2,5 detik)
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(onDone, ready ? 450 : 2500);
+    return () => clearTimeout(t);
+  }, [done, ready]);
+  const status = n < 35 ? "Memuat model 3D" : n < 75 ? "Menyiapkan tekstur kain" : n < 100 ? "Hampir siap" : "Siap ditampilkan";
   return (
     <motion.div className="fixed inset-0 z-[100] select-none overflow-hidden" exit={{ opacity: 1, transition: { duration: 0.9 } }}>
       {["top-0", "bottom-0"].map((pos, i) => (
         <motion.div key={pos} exit={{ y: i ? "100%" : "-100%" }} transition={{ duration: 0.85, ease: [0.76, 0, 0.24, 1] }} className={`absolute inset-x-0 h-1/2 bg-[#0B1120] ${pos}`} />
       ))}
-      <motion.div exit={{ scale: 1.25, opacity: 0 }} transition={{ duration: 0.65 }} className="absolute inset-0 flex flex-col items-center justify-center px-4 text-white">
-        <div className="pointer-events-none absolute h-80 w-80 rounded-full opacity-40" style={{ background: "radial-gradient(circle, #1746A2 0%, transparent 70%)" }} />
-        <div className="mb-2 flex gap-1.5 text-xl font-black italic text-[#FACC15]"><span>/</span><span>/</span><span>/</span></div>
-        <motion.div initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 2.2, ease: [0.16, 1, 0.3, 1] }}
-          style={{ fontFamily: BRAND_FONT }} className="relative text-center text-[21vw] font-black leading-none text-white sm:text-[12vw]">BAGUS</motion.div>
-        <div className="relative mt-3 w-full max-w-xl overflow-hidden rounded-full border border-white/15 bg-white/5 py-2 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-          <motion.div animate={{ x: ["0%", "-50%"] }} transition={{ repeat: Infinity, duration: 8, ease: "linear" }} className="flex w-max whitespace-nowrap text-[11px] font-semibold tracking-[0.22em] text-[#38BDF8]">
-            <span>{marquee}</span><span>{marquee}</span>
-          </motion.div>
-        </div>
-        <div className="mt-8 flex w-full max-w-[280px] flex-col gap-2">
-          <div className="h-1 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#1746A2] via-[#38BDF8] to-[#FACC15]" style={{ width: `${n}%` }} />
+      <motion.div exit={{ opacity: 0, scale: 1.06 }} transition={{ duration: 0.5 }} className="absolute inset-0 flex flex-col justify-between p-5 text-white sm:p-10">
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[60vmin] w-[60vmin] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-50" style={{ background: "radial-gradient(circle, #1746A2 0%, transparent 70%)" }} />
+        {/* atas */}
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="relative flex items-start justify-between text-[10px] font-medium tracking-[0.2em] text-slate-400 sm:text-xs">
+          <BagusMark className="text-base text-white sm:text-lg" />
+          <span className="text-right leading-relaxed">CUSTOM JERSEY<br />SERIES '26</span>
+        </motion.div>
+        {/* tengah */}
+        <div className="relative flex flex-col items-center">
+          <div className="overflow-hidden px-4 pb-2">
+            <motion.div initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ duration: 1.1, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              style={{ fontFamily: BRAND_FONT }} className="text-center text-[24vw] font-black leading-[0.9] sm:text-[15vw]">BAGUS</motion.div>
           </div>
-          <div className="flex justify-between text-[11px] font-medium text-slate-400">
-            <span>{n < 35 ? "Memuat model 3D..." : n < 75 ? "Menyiapkan tekstur kain..." : "Siap ditampilkan"}</span>
-            <span className="font-semibold text-white">{String(n).padStart(2, "0")}%</span>
+          <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}
+            className="mt-3 text-center text-[10px] font-semibold tracking-[0.3em] text-[#38BDF8] sm:text-sm">BUILD ATHLETIC GEAR UNMATCHED STYLE</motion.p>
+        </div>
+        {/* bawah: counter besar + status + garis progres */}
+        <div className="relative">
+          <div className="mb-3 flex items-end justify-between gap-4">
+            <span style={{ fontFamily: APPLE_SANS }} className="text-7xl font-bold leading-none tracking-tighter tabular-nums sm:text-9xl">
+              {String(n).padStart(2, "0")}<span className="text-3xl text-[#38BDF8] sm:text-5xl">%</span>
+            </span>
+            <span className="pb-1 text-right text-xs font-medium text-slate-400 sm:text-sm">{status}</span>
+          </div>
+          <div className="h-px w-full bg-white/15">
+            <div className="h-full bg-gradient-to-r from-[#1746A2] via-[#38BDF8] to-[#FACC15] shadow-[0_0_12px_#38BDF8]" style={{ width: `${n}%` }} />
           </div>
         </div>
       </motion.div>
@@ -296,11 +312,12 @@ function Navbar({ mode, isLight }) {
       <motion.nav animate={{ scale: small ? 0.94 : 1, opacity: small ? 0.75 : 1 }}
         className={`flex items-center gap-0.5 whitespace-nowrap rounded-full border p-1 text-[11px] backdrop-blur-2xl transition-colors duration-500 sm:gap-1 sm:p-1.5 sm:text-sm ${
           isLight ? "border-black/10 bg-white/75 text-[#1D1D1F] shadow-[0_8px_30px_rgba(0,0,0,0.08)]" : "border-white/15 bg-[#0B1120]/75 text-white shadow-[0_8px_30px_rgba(0,0,0,0.3)]"}`}>
-        <span className="px-2.5"><BagusMark /></span>
-        {[["hero", "Overview"], ["tech", "Spesifikasi"], ["catalog", "3D Preview"]].map(([id, t]) => (
+        <span className="hidden px-2.5 sm:block"><BagusMark /></span>
+        <span className="px-2 font-black italic tracking-tighter text-[#FACC15] sm:hidden">///</span>
+        {[["hero", "Overview", "Home"], ["tech", "Spesifikasi", "Spek"], ["catalog", "3D Preview", "3D"]].map(([id, t, short]) => (
           <button key={id} onClick={() => go(id)} className="relative rounded-full px-2.5 py-2 font-medium sm:px-4">
             {mode === id && <motion.span layoutId="liquidNavPill" transition={{ type: "spring", stiffness: 400, damping: 30 }} className={`absolute inset-0 rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/15"}`} />}
-            <span className="relative">{t}</span>
+            <span className="relative"><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{t}</span></span>
           </button>
         ))}
         <button onClick={() => go("order")} className="rounded-full bg-[#1746A2] px-3.5 py-2 font-semibold text-white hover:bg-[#1E56C5]">Pesan<span className="hidden sm:inline"> Sekarang</span></button>
@@ -562,6 +579,8 @@ export default function App() {
   const [mode, setMode] = useState("hero");
   const [stage, setStage] = useState(null);
   const [auto, setAuto] = useState(false);
+  const [side, setSide] = useState("Depan");
+  const [touched, setTouched] = useState(false);
   const goal = useRef(0);
   const mouse = useRef([0, 0]);
   const isLight = mode === "tech" || mode === "order";
@@ -589,6 +608,16 @@ export default function App() {
     else if (mode !== "catalog") setAuto(false);
   }, [mode]);
 
+  // di layar sentuh: geser horizontal = putar jersey, geser vertikal = scroll halaman (tidak terjebak)
+  useEffect(() => {
+    if (!stage) return;
+    const apply = () => { if (stage.style.touchAction !== "pan-y") stage.style.touchAction = "pan-y"; };
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(stage, { attributes: true, attributeFilter: ["style"] });
+    return () => mo.disconnect();
+  }, [stage]);
+
   const view = (a) => { setAuto(false); goal.current = a; };
   const jumpToBack = (player) => { setPreviewPlayer(player); setAuto(false); goal.current = Math.PI; go("catalog"); };
   const btn = "min-h-10 rounded-full px-3.5 text-xs font-semibold text-[#1D1D1F] backdrop-blur-md transition sm:min-h-11 sm:px-4 sm:text-sm";
@@ -597,7 +626,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <main style={{ fontFamily: APPLE_SANS }} className={`overflow-x-clip transition-colors duration-500 ${isLight ? "bg-[#F5F5F7] text-[#1D1D1F]" : "bg-[#0B1120] text-white"}`}>
         <style>{FONT_FACE}</style>
-        <AnimatePresence>{loading && <Preloader onDone={() => setLoading(false)} />}</AnimatePresence>
+        <AnimatePresence>{loading && <Preloader onDone={() => setLoading(false)} ready={fontsReady} />}</AnimatePresence>
         <Navbar mode={mode} isLight={isLight} />
         <Backdrop isLight={isLight} hero={mode === "hero"} />
 
@@ -609,7 +638,7 @@ export default function App() {
             <Jersey series={active} fontsReady={fontsReady} previewPlayer={previewPlayer} />
             <Environment resolution={128}><Lightformer position={[0, 3, 4]} scale={[6, 2, 1]} /></Environment>
             <ContactShadows position={[0, -1.75, 0]} opacity={isLight ? 0.3 : 0.65} blur={2.4} scale={7} far={3} resolution={256} />
-            {mode === "catalog" && stage && <OrbitControls domElement={stage} enablePan={false} enableDamping dampingFactor={0.08} minDistance={3} maxDistance={10} autoRotate={auto} onStart={() => (goal.current = null)} />}
+            {mode === "catalog" && stage && <OrbitControls domElement={stage} enablePan={false} enableDamping dampingFactor={0.08} minDistance={3} maxDistance={14} minPolarAngle={1.12} maxPolarAngle={2.02} autoRotate={auto} onChange={(e) => setSide(sideOf(e.target.getAzimuthalAngle()))} onStart={() => { goal.current = null; setTouched(true); }} />}
             <Rig mode={mode} goal={goal} mouse={mouse} />
           </Canvas>
         </div>
@@ -654,7 +683,11 @@ export default function App() {
         {/* 3. KATALOG 3D */}
         <section id="catalog" className="relative z-20 h-[165vh] text-white">
           <div className="sticky top-0 flex h-dvh flex-col md:flex-row">
-            <div ref={setStage} className="relative h-[50%] cursor-grab touch-none active:cursor-grabbing sm:h-[55%] md:h-full md:flex-1">
+            <div ref={setStage} className="relative h-[62%] cursor-grab active:cursor-grabbing md:h-full md:flex-1">
+              <div className="pointer-events-none absolute inset-x-0 top-16 flex flex-col items-center gap-1.5 md:top-20">
+                <span className="rounded-full border border-white/15 bg-[#0B1120]/60 px-3.5 py-1 text-xs font-semibold backdrop-blur-xl">Tampak {side}</span>
+                {!touched && <span className="text-[11px] text-slate-300">Geser untuk memutar · cubit untuk zoom</span>}
+              </div>
               <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5 px-2 sm:bottom-3 sm:gap-2" onPointerDown={(e) => e.stopPropagation()}>
                 <button onClick={() => view(0)} className={`${btn} bg-white/95 hover:bg-white`}>Depan</button>
                 <button onClick={() => view(Math.PI)} className={`${btn} bg-white/95 hover:bg-white`}>Belakang</button>
