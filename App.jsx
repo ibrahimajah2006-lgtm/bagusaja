@@ -370,7 +370,7 @@ function openPDF({ team, active, list, recap, total, subtotal, discount, price }
   const code = "BGS-" + Date.now().toString(36).toUpperCase().slice(-6);
   const date = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   const rows = list.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td class="n">${esc(p.no)}</td><td>${p.size}</td><td>${p.long ? "Panjang" : "Pendek"}</td></tr>`).join("");
-  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${code} - ${esc(team || "Tim")}</title><style>
+  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Order Roster - ${esc(team || "Tim")} - BAGUS</title><style>
 @page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:13px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;margin:0}
 header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:14px;border-bottom:3px solid #1746A2}
 .b{font-size:30px;font-weight:900;font-style:italic;color:#1746A2;letter-spacing:-.03em}.m{color:#6e6e73;font-size:11px}
