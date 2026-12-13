@@ -584,8 +584,8 @@ function Navbar({ mode, isLight }) {
       <motion.nav animate={{ scale: small ? 0.94 : 1, opacity: small ? 0.75 : 1 }}
         className={`flex items-center gap-0.5 whitespace-nowrap rounded-full border p-1 text-[11px] backdrop-blur-2xl transition-colors duration-500 sm:gap-1 sm:p-1.5 sm:text-sm ${
           isLight ? "border-black/10 bg-white/75 text-[#1D1D1F] shadow-[0_8px_30px_rgba(0,0,0,0.08)]" : "border-white/15 bg-[#0B1120]/75 text-white shadow-[0_8px_30px_rgba(0,0,0,0.3)]"}`}>
-        <span className="hidden px-2.5 sm:block"><BagusMark /></span>
-        <span className="px-2 font-black italic tracking-tighter text-[#FACC15] sm:hidden">///</span>
+        <span className="hidden px-2.5 sm:block"><BagusMark iconClass="h-4 w-auto" /></span>
+<span className="px-2 sm:hidden"><BagusMark showText={false} iconClass="h-4 w-auto text-[#38BDF8]" /></span>
         {[["hero", "Overview", "Home"], ["tech", "Spesifikasi", "Spek"], ["catalog", "3D Preview", "3D"]].map(([id, t, short]) => (
           <button key={id} onClick={() => go(id)} className="relative rounded-full px-2.5 py-2 font-medium sm:px-4">
             {mode === id && <motion.span layoutId="liquidNavPill" transition={{ type: "spring", stiffness: 400, damping: 30 }} className={`absolute inset-0 rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/15"}`} />}
