@@ -28,7 +28,7 @@ const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 // "left" = mockup di sisi X negatif, "right" = mockup di sisi X positif. Kalau yang tampil ternyata kurang bagus, tinggal balik nilainya.
 const KEEP_SIDE = "right";
 // Kalau tampak Depan menampilkan punggung (dan sebaliknya), ubah jadi true: model diputar 180° di sumbu tegak.
-const FLIP_FRONT = false;
+const FLIP_FRONT = true;
 // Tiap mockup berisi jersey + celana. false = hanya jersey (framing kamera sudah pas), true = jersey + celana (kamera mungkin perlu disesuaikan).
 const SHOW_SHORTS = false;
 const JERSEY_HEIGHT = 2.4; // tinggi jersey di scene (kalau SHOW_SHORTS=false)
