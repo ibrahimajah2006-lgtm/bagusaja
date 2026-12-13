@@ -23,6 +23,16 @@ const SERIES = [
 const label = (s) => `Series 0${s.id} — ${s.name} (${s.edition})`;
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 
+/* ==================== PENGATURAN MODEL 3D ==================== */
+// Di dalam /models/jersey.glb ada 2 mockup (sisi kiri & kanan sumbu X). Pilih mana yang dipakai:
+// "left" = mockup di sisi X negatif, "right" = mockup di sisi X positif. Kalau yang tampil ternyata kurang bagus, tinggal balik nilainya.
+const KEEP_SIDE = "left";
+// Tiap mockup berisi jersey + celana. false = hanya jersey (framing kamera sudah pas), true = jersey + celana (kamera mungkin perlu disesuaikan).
+const SHOW_SHORTS = false;
+const JERSEY_HEIGHT = 2.4; // tinggi jersey di scene (kalau SHOW_SHORTS=false)
+const KIT_HEIGHT = 3.5;    // tinggi total jersey+celana di scene (kalau SHOW_SHORTS=true)
+const NORMAL_SMOOTHING = 3; // 0 = kasar, makin besar makin mulus (3 sudah pas, kerah tetap tegas)
+
 const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", sans-serif';
 const SPORT_DISPLAY = '"Space Grotesk", "Plus Jakarta Sans", sans-serif';
 /* Font logo BAGUS: taruh file di public/fonts/bagus.woff2 (atau .otf / .ttf). Kalau belum ada, otomatis pakai font cadangan. */
@@ -38,36 +48,188 @@ function BagusMark({ className = "text-base" }) {
   );
 }
 
+
 /* ==================== MODEL 3D JERSEY (GLB) ==================== */
-// Taruh jersey.glb di folder yang sama dengan App.jsx (tidak perlu folder public)
-import jerseyUrl from "./jersey.glb?url";
-const MODEL_URL = jerseyUrl;
+// Taruh file di  public/models/jersey.glb  (di browser diakses sebagai "/models/jersey.glb")
+const MODEL_URL = "/models/jersey.glb";
 useGLTF.preload(MODEL_URL);
 
-// Warna asli di tekstur model (ruang sRGB): hitam = badan, slate = lengan/panel, krem = list samping.
-// Shader mengganti ketiganya dengan warna seri yang dipilih, bayangan & lipatan kain tetap dipertahankan.
-const MODEL_PALETTE = [[9, 6, 9], [146, 153, 162], [221, 210, 184]].map((c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255));
-const ORIGINAL_SERIES = 2; // Series 02 memakai warna asli modelmu apa adanya
-// Area cetak nama & nomor di punggung (koordinat model): pusat x, pusat y, lebar, tinggi
-const BACK_PRINT = new THREE.Vector4(0, 0, 1, 2);
 const hexToVec = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
-function makeBump() {
+// Tekstur kain dry-fit: lubang mikro berselang-seling. Dipakai sebagai bump map, ukurannya diatur dari kerapatan UV model.
+const DRYFIT_CELL = 0.035; // jarak antar lubang di scene (sengaja dibesarkan supaya terlihat di layar)
+function makeDryFit() {
+  const S = 128, N = 8, cell = S / N; // 8 x 8 sel per ubin
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = S;
   const g = c.getContext("2d");
-  g.fillStyle = "#808080";
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = "#626262";
-  for (let y = 0; y < 256; y += 4)
-    for (let x = 0; x < 256; x += 4) { g.beginPath(); g.arc(x + (y % 8 ? 0 : 2), y, 1.15, 0, 6.283); g.fill(); }
+  g.fillStyle = "#8c8c8c";
+  g.fillRect(0, 0, S, S);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = cell * i + cell / 2 + (j % 2 ? cell / 2 : 0), y = cell * j + cell / 2;
+      for (const ox of [0, -S]) {
+        const gr = g.createRadialGradient(x + ox, y, 0, x + ox, y, cell * 0.36);
+        gr.addColorStop(0, "#3c3c3c"); gr.addColorStop(0.6, "#555555"); gr.addColorStop(1, "rgba(140,140,140,0)");
+        g.fillStyle = gr;
+        g.fillRect(x + ox - cell, y - cell, cell * 2, cell * 2);
+      }
+    }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(120, 120); // UV model berupa atlas, jadi pengulangan dibuat lebih rapat
-  return t;
+  t.anisotropy = 8;
+  return { texture: t, tile: N * DRYFIT_CELL };
+}
+
+/* Normal yang mulus: (1) hitung normal per segitiga, (2) satukan vertex yang posisinya sama (jahitan UV tidak lagi kelihatan),
+   (3) haluskan dengan tetangganya, tetapi hanya dengan permukaan yang sudut-nya mirip, jadi lipatan kerah tetap tegas. */
+function smoothNormals(geo, iterations) {
+  geo.computeVertexNormals();
+  if (!iterations) return;
+  const P = geo.attributes.position.array, I = geo.index.array, N = geo.attributes.normal.array;
+  const nv = P.length / 3, group = new Int32Array(nv), keys = new Map();
+  for (let i = 0; i < nv; i++) {
+    const k = Math.round(P[i * 3] * 1e4) + "_" + Math.round(P[i * 3 + 1] * 1e4) + "_" + Math.round(P[i * 3 + 2] * 1e4);
+    let g = keys.get(k);
+    if (g === undefined) { g = keys.size; keys.set(k, g); }
+    group[i] = g;
+  }
+  const ng = keys.size;
+  let cur = new Float32Array(ng * 3);
+  const nbr = Array.from({ length: ng }, () => new Set());
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2];
+    const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+    const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx; // luas ikut terhitung (area-weighted)
+    const ga = group[a], gb = group[b], gc = group[c];
+    for (const g of [ga, gb, gc]) { cur[g * 3] += fx; cur[g * 3 + 1] += fy; cur[g * 3 + 2] += fz; }
+    if (ga !== gb) { nbr[ga].add(gb); nbr[gb].add(ga); }
+    if (gb !== gc) { nbr[gb].add(gc); nbr[gc].add(gb); }
+    if (gc !== ga) { nbr[gc].add(ga); nbr[ga].add(gc); }
+  }
+  const norm = (arr, g) => { const l = Math.hypot(arr[g * 3], arr[g * 3 + 1], arr[g * 3 + 2]) || 1; arr[g * 3] /= l; arr[g * 3 + 1] /= l; arr[g * 3 + 2] /= l; };
+  for (let g = 0; g < ng; g++) norm(cur, g);
+  for (let it = 0; it < iterations; it++) {
+    const next = new Float32Array(ng * 3);
+    for (let g = 0; g < ng; g++) {
+      const x = cur[g * 3], y = cur[g * 3 + 1], z = cur[g * 3 + 2];
+      let sx = 0, sy = 0, sz = 0, cnt = 0;
+      for (const h of nbr[g]) {
+        const hx = cur[h * 3], hy = cur[h * 3 + 1], hz = cur[h * 3 + 2];
+        if (x * hx + y * hy + z * hz > 0.5) { sx += hx; sy += hy; sz += hz; cnt++; }
+      }
+      const k = cnt ? 0.6 / cnt : 0;
+      next[g * 3] = x + sx * k; next[g * 3 + 1] = y + sy * k; next[g * 3 + 2] = z + sz * k;
+      norm(next, g);
+    }
+    cur = next;
+  }
+  for (let i = 0; i < nv; i++) { N[i * 3] = cur[group[i] * 3]; N[i * 3 + 1] = cur[group[i] * 3 + 1]; N[i * 3 + 2] = cur[group[i] * 3 + 2]; }
+  geo.attributes.normal.needsUpdate = true;
+}
+
+/* Siapkan geometri dari GLB: pilih 1 mockup (KEEP_SIDE), buang celana (kalau SHOW_SHORTS=false),
+   skala + pusatkan ke (0,0,0), lalu hitung ulang normal. Geometri asli di cache useGLTF tidak diubah. */
+function buildJersey(src) {
+  src.updateWorldMatrix(true, false);
+  const g = src.geometry, pa = g.attributes.position, ua = g.attributes.uv;
+  const n = pa.count, v = new THREE.Vector3();
+  const P = new Float32Array(n * 3), U = new Float32Array(n * 2); // posisi dibaca lewat getX/Y/Z supaya data terkuantisasi (int16) ikut ter-denormalisasi
+  let minX = Infinity, maxX = -Infinity;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pa, i).applyMatrix4(src.matrixWorld);
+    P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+    U[i * 2] = ua.getX(i); U[i * 2 + 1] = ua.getY(i);
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+  }
+  const idx = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i);
+  const midX = (minX + maxX) / 2, wantLeft = KEEP_SIDE === "left";
+
+  // 1) filter segitiga berdasarkan sumbu X: simpan hanya satu sisi
+  const sideTris = [], ysSide = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (((P[a * 3] + P[b * 3] + P[c * 3]) / 3 < midX) === wantLeft) {
+      sideTris.push(t);
+      ysSide.push(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1]);
+    }
+  }
+  // 2) cari celah kosong antara jersey dan celana (celah vertikal terbesar di bagian tengah badan)
+  const ys = Float32Array.from(ysSide).sort();
+  const y0 = ys[0], range = ys[ys.length - 1] - y0;
+  let gapAt = -1, gapBest = 0;
+  for (let i = 0; i < ys.length - 1; i++) {
+    if (ys[i] < y0 + 0.2 * range || ys[i] > y0 + 0.6 * range) continue;
+    if (ys[i + 1] - ys[i] > gapBest) { gapBest = ys[i + 1] - ys[i]; gapAt = i; }
+  }
+  const splitY = gapAt >= 0 ? (ys[gapAt] + ys[gapAt + 1]) / 2 : -Infinity;
+  const shortsTopRaw = gapAt >= 0 ? ys[gapAt] : y0;
+
+  // 3) susun ulang vertex + segitiga yang dipertahankan
+  const remap = new Int32Array(n).fill(-1);
+  const Pn = [], Un = [], tris = [];
+  const take = (i) => {
+    if (remap[i] < 0) { remap[i] = Pn.length / 3; Pn.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); Un.push(U[i * 2], U[i * 2 + 1]); }
+    return remap[i];
+  };
+  for (const t of sideTris) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    const cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3;
+    if (!SHOW_SHORTS && cy < splitY) continue;
+    tris.push(take(a), take(b), take(c));
+  }
+
+  // 4) bounding box -> skala -> pusatkan tepat ke (0,0,0)
+  const nv = Pn.length / 3;
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  let jMinX = Infinity, jMaxX = -Infinity, jMinY = Infinity, jMaxY = -Infinity;
+  for (let i = 0; i < nv; i++)
+    for (let k = 0; k < 3; k++) { const x = Pn[i * 3 + k]; if (x < mn[k]) mn[k] = x; if (x > mx[k]) mx[k] = x; }
+  for (let i = 0; i < nv; i++) {
+    if (Pn[i * 3 + 1] <= splitY) continue; // hanya vertex jersey
+    const x = Pn[i * 3], y = Pn[i * 3 + 1];
+    if (x < jMinX) jMinX = x; if (x > jMaxX) jMaxX = x; if (y < jMinY) jMinY = y; if (y > jMaxY) jMaxY = y;
+  }
+  if (!isFinite(jMinY)) { jMinX = mn[0]; jMaxX = mx[0]; jMinY = mn[1]; jMaxY = mx[1]; } // cadangan kalau celah tidak ketemu
+  const cen = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  const s = (SHOW_SHORTS ? KIT_HEIGHT : JERSEY_HEIGHT) / (mx[1] - mn[1]);
+  const Pf = new Float32Array(nv * 3);
+  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) Pf[i * 3 + k] = (Pn[i * 3 + k] - cen[k]) * s;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(Pf, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(Un), 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(tris), 1));
+  smoothNormals(geo, NORMAL_SMOOTHING); // computeVertexNormals() + penyatuan jahitan + penghalusan
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+
+  // 5) kerapatan UV (untuk ukuran tekstur dry-fit) dan data posisi area di model
+  let aw = 0, au = 0;
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+    const ux = Pf[b * 3] - Pf[a * 3], uy = Pf[b * 3 + 1] - Pf[a * 3 + 1], uz = Pf[b * 3 + 2] - Pf[a * 3 + 2];
+    const vx = Pf[c * 3] - Pf[a * 3], vy = Pf[c * 3 + 1] - Pf[a * 3 + 1], vz = Pf[c * 3 + 2] - Pf[a * 3 + 2];
+    aw += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    au += 0.5 * Math.abs((Un[b * 2] - Un[a * 2]) * (Un[c * 2 + 1] - Un[a * 2 + 1]) - (Un[c * 2] - Un[a * 2]) * (Un[b * 2 + 1] - Un[a * 2 + 1]));
+  }
+  const H = (jMaxY - jMinY) * s, jBottom = (jMinY - cen[1]) * s, jCx = ((jMinX + jMaxX) / 2 - cen[0]) * s;
+  return {
+    geometry: geo,
+    map: src.material.map,
+    uvPerUnit: Math.sqrt(au / Math.max(aw, 1e-9)),
+    // x tengah, batas bawah jersey, tinggi jersey, batas jersey/celana
+    kit: new THREE.Vector4(jCx, jBottom, H, isFinite(splitY) ? (splitY - cen[1]) * s : -1e3),
+    // batas atas & bawah celana
+    shorts: new THREE.Vector2((shortsTopRaw - cen[1]) * s, (mn[1] - cen[1]) * s),
+    // area cetak punggung: x tengah, y tengah, lebar, tinggi (rasio 1:2 sesuai kanvas 1024x2048)
+    printRect: new THREE.Vector4(jCx, jBottom + 0.4875 * H, 0.4025 * H, 0.805 * H),
+  };
 }
 
 // Cetakan nama + nomor punggung (kanvas transparan, diproyeksikan ke punggung jersey oleh shader)
@@ -93,38 +255,60 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
   put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
 }
 
-/* Patch shader MeshStandardMaterial: (1) recolor tekstur sesuai seri, (2) proyeksi nama/nomor di punggung */
+/* Patch shader MeshStandardMaterial: (1) warna per area (badan / lengan / list) dari seri terpilih, bayangan kain dari tekstur model tetap dipakai,
+   (2) proyeksi nama & nomor di punggung. Tekstur bawaan model berupa abu-abu polos, jadi pewarnaan ditentukan dari posisi di jersey. */
 const FRAG_HEAD = `
-uniform vec3 uRef[3];
 uniform vec3 uTo[3];
-uniform float uRecolor;
 uniform sampler2D uDecal;
 uniform vec4 uRect;
+uniform vec4 uKit;
+uniform vec2 uShorts;
 varying vec3 vOPos;
 varying vec3 vONrm;
-vec3 bgToS(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 bgToL(vec3 c){ return mix(c / 12.92, pow((max(c, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-vec2 bgFeat(vec3 g){ return vec2(dot(g, vec3(0.299, 0.587, 0.114)) / 0.15, (g.r - g.b) / 0.05); }
+float bgEdge(float d){ float w = fwidth(d) + 0.0015; return smoothstep(-w, w, d); }
 `;
 const FRAG_BODY = `
 {
-  vec3 g = bgToS(clamp(diffuseColor.rgb, 0.0, 1.0));
-  vec2 f = bgFeat(g);
-  vec2 q0 = f - bgFeat(uRef[0]);
-  vec2 q1 = f - bgFeat(uRef[1]);
-  vec2 q2 = f - bgFeat(uRef[2]);
-  vec3 d = vec3(dot(q0, q0), dot(q1, q1), dot(q2, q2));
-  d -= min(d.x, min(d.y, d.z));
-  vec3 w = exp(-d * 1.5);
-  w /= (w.x + w.y + w.z);
-  vec3 rc = w.x * (uTo[0] + (g - uRef[0]) * 0.8)
-          + w.y * (uTo[1] + (g - uRef[1]) * 0.8)
-          + w.z * (uTo[2] + (g - uRef[2]) * 0.8);
-  diffuseColor.rgb = mix(diffuseColor.rgb, bgToL(clamp(rc, 0.0, 1.0)), uRecolor);
+  // bayangan & lipatan kain dari tekstur (abu-abu rata-rata dianggap 1.0)
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float shade = clamp(lum / 0.32, 0.5, 1.12);
+  shade = 1.0 + (shade - 1.0) * 0.85;
 
+  // koordinat relatif terhadap jersey (dinormalkan dengan tinggi jersey)
+  float kh = uKit.z;
+  vec3 pj = vec3((vOPos.x - uKit.x) / kh, (vOPos.y - uKit.y) / kh, vOPos.z / kh);
+  float ax = abs(pj.x);
+  float py = pj.y;
+
+  // jersey: lengan = warna panel, list di sambungan lengan, ujung lengan, kerah, kelim = warna trim
+  float dsl = ax - 0.277;
+  float sleeve = bgEdge(dsl) * bgEdge(py - 0.40);
+  float pipe = (1.0 - bgEdge(abs(dsl) - 0.011)) * bgEdge(py - 0.40);
+  float cuff = sleeve * bgEdge(length(vec2(ax - 0.277, py - 0.89)) - 0.335);
+  float hem = bgEdge(0.060 - py);
+  float vb = 0.855 + 0.057 * (1.0 - smoothstep(0.04, 0.11, pj.z)); // kerah depan lebih rendah dari kerah belakang
+  float collar = bgEdge(py - vb) * bgEdge(0.135 - ax);
+  float jPanel = sleeve;
+  float jTrim = max(max(pipe, cuff), max(hem, collar));
+
+  // celana (hanya ada kalau SHOW_SHORTS = true): ban pinggang = panel, kelim bawah = trim
+  float sy = (vOPos.y - uShorts.x) / kh;
+  float hs = (uShorts.x - uShorts.y) / kh;
+  float sPanel = bgEdge(sy + 0.075);
+  float sTrim = max(1.0 - bgEdge(abs(sy + 0.075) - 0.008), bgEdge((-hs + 0.045) - sy));
+  float isS = 1.0 - bgEdge(vOPos.y - uKit.w);
+
+  float panel = mix(jPanel, sPanel, isS);
+  float trim = mix(jTrim, sTrim, isS);
+  vec3 col = mix(uTo[0], uTo[1], panel);
+  col = mix(col, uTo[2], trim);
+  diffuseColor.rgb = bgToL(clamp(col, 0.0, 1.0)) * shade;
+
+  // nama & nomor di punggung (-Z), hanya di permukaan luar
   vec2 duv = vec2(0.5 + (uRect.x - vOPos.x) / uRect.z, 0.5 + (vOPos.y - uRect.y) / uRect.w);
   float inside = step(0.0, duv.x) * step(duv.x, 1.0) * step(0.0, duv.y) * step(duv.y, 1.0);
-  float outer = (1.0 - smoothstep(-0.45, -0.15, normalize(vONrm).z)) * step(vOPos.z, -0.3);
+  float outer = (1.0 - smoothstep(-0.45, -0.15, normalize(vONrm).z)) * step(vOPos.z, 0.0) * (gl_FrontFacing ? 1.0 : 0.0);
   vec4 pr = texture2D(uDecal, duv);
   diffuseColor.rgb = mix(diffuseColor.rgb, pr.rgb, pr.a * inside * outer);
 }
@@ -134,7 +318,11 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
   const group = useRef();
   const spin = useRef(0);
   const { scene } = useGLTF(MODEL_URL);
-  const mesh = useMemo(() => { let m = null; scene.traverse((o) => { if (!m && o.isMesh) m = o; }); return m; }, [scene]);
+  const kit = useMemo(() => {
+    let m = null;
+    scene.traverse((o) => { if (!m && o.isMesh) m = o; });
+    return buildJersey(m);
+  }, [scene]);
   const [player, setPlayer] = useState(previewPlayer);
   useEffect(() => {
     const t = setTimeout(() => setPlayer(previewPlayer), 120);
@@ -143,7 +331,12 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
   useEffect(() => { onLoaded && onLoaded(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const target = useMemo(() => [series.base, series.panel, series.trim].map(hexToVec), [series]);
-  const bump = useMemo(makeBump, []);
+  const dryfit = useMemo(() => {
+    const d = makeDryFit();
+    const rep = 1 / (d.tile * kit.uvPerUnit); // jumlah ulangan ubin per satuan UV, supaya ukuran lubang konsisten di seluruh kain
+    d.texture.repeat.set(rep, rep);
+    return d.texture;
+  }, [kit]);
   const decal = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = 1024; c.height = 2048;
@@ -153,14 +346,14 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
     return t;
   }, []);
   const uniforms = useMemo(() => ({
-    uRef: { value: MODEL_PALETTE },
     uTo: { value: target.map((v) => v.clone()) },
-    uRecolor: { value: series.id === ORIGINAL_SERIES ? 0 : 1 },
     uDecal: { value: decal },
-    uRect: { value: BACK_PRINT },
-  }), [decal]); // eslint-disable-line react-hooks/exhaustive-deps
+    uRect: { value: kit.printRect },
+    uKit: { value: kit.kit },
+    uShorts: { value: kit.shorts },
+  }), [decal, kit]); // eslint-disable-line react-hooks/exhaustive-deps
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ map: mesh.material.map, bumpMap: bump, bumpScale: 0.01, roughness: 0.78, metalness: 0.04 });
+    const m = new THREE.MeshStandardMaterial({ map: kit.map, bumpMap: dryfit, bumpScale: 0.5, roughness: 0.78, metalness: 0.04, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
@@ -170,13 +363,14 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v1";
+    m.customProgramCacheKey = () => "bagus-jersey-v2";
     return m;
-  }, [mesh, bump, uniforms]);
+  }, [kit, dryfit, uniforms]);
 
   useEffect(() => () => material.dispose(), [material]);
-  useEffect(() => () => bump.dispose(), [bump]);
+  useEffect(() => () => dryfit.dispose(), [dryfit]);
   useEffect(() => () => decal.dispose(), [decal]);
+  useEffect(() => () => kit.geometry.dispose(), [kit]);
   useEffect(() => { drawBackPrint(decal.image, series, player); decal.needsUpdate = true; }, [decal, series, player, fontsReady]);
   useEffect(() => { spin.current = -Math.PI * 2; }, [series]); // putaran 360° saat ganti desain
 
@@ -186,12 +380,11 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
     group.current.rotation.y = spin.current;
     const k = 1 - Math.exp(-7 * d); // warna berpindah halus saat ganti seri
     uniforms.uTo.value.forEach((v, i) => v.lerp(target[i], k));
-    uniforms.uRecolor.value += ((series.id === ORIGINAL_SERIES ? 0 : 1) - uniforms.uRecolor.value) * k;
   });
 
   return (
     <group ref={group}>
-      <mesh geometry={mesh.geometry} material={material} />
+      <mesh geometry={kit.geometry} material={material} />
     </group>
   );
 }
@@ -200,7 +393,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
 class ModelBoundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(err) { console.error("Gagal memuat " + MODEL_URL + ". Pastikan jersey.glb ada di folder yang sama dengan App.jsx", err); this.props.onFail?.(); }
+  componentDidCatch(err) { console.error("Gagal memuat " + MODEL_URL + ". Pastikan file ada di public/models/jersey.glb", err); this.props.onFail?.(); }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
