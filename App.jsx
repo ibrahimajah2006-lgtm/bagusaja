@@ -51,7 +51,7 @@ function BagusMark({ className = "text-base" }) {
 
 /* ==================== MODEL 3D JERSEY (GLB) ==================== */
 // Taruh file di  public/models/jersey.glb  (di browser diakses sebagai "/models/jersey.glb")
-const MODEL_URL = "/models/jersey.glb";
+const MODEL_URL = "jersey.glb";
 useGLTF.preload(MODEL_URL);
 
 const hexToVec = (hex) => {
