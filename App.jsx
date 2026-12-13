@@ -44,15 +44,6 @@ const SPORT_DISPLAY = '"Space Grotesk", "Plus Jakarta Sans", sans-serif';
 const BRAND_FONT = '"BagusLogo", "Space Grotesk", sans-serif';
 const FONT_FACE = `@font-face{font-family:"BagusLogo";src:url("/fonts/bagus.woff2") format("woff2"),url("/fonts/bagus.otf") format("opentype"),url("/fonts/bagus.ttf") format("truetype");font-weight:100 900;font-display:swap}`;
 
-function BagusMark({ className = "text-base" }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 font-black tracking-tight ${className}`} style={{ fontFamily: BRAND_FONT }}>
-      <span className="inline-flex gap-0.5 text-[#FACC15]"><span>/</span><span>/</span><span>/</span></span>
-      <span>BAGUS</span>
-    </span>
-  );
-}
-
 
 /* ==================== MODEL 3D JERSEY (GLB) ==================== */
 // Taruh jersey.glb di folder yang sama dengan App.jsx (tidak perlu folder public/models)
