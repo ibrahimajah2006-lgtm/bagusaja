@@ -259,7 +259,7 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
     g.fillText(t, W / 2, y, maxW);
   };
   put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860);
-  put(no, 1170, 640, s.ink, SPORT_DISPLAY, 900, 14);
+  put(no, 950, 640, s.ink, SPORT_DISPLAY, 900, 14);
   put("BAGUS", 1894, 78, s.trim, BRAND_FONT, 520);
   put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
 }
