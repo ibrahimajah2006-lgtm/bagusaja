@@ -26,7 +26,9 @@ const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 /* ==================== PENGATURAN MODEL 3D ==================== */
 // Di dalam /models/jersey.glb ada 2 mockup (sisi kiri & kanan sumbu X). Pilih mana yang dipakai:
 // "left" = mockup di sisi X negatif, "right" = mockup di sisi X positif. Kalau yang tampil ternyata kurang bagus, tinggal balik nilainya.
-const KEEP_SIDE = "right";
+const KEEP_SIDE = "left";
+// Kalau tampak Depan menampilkan punggung (dan sebaliknya), ubah jadi true: model diputar 180° di sumbu tegak.
+const FLIP_FRONT = false;
 // Tiap mockup berisi jersey + celana. false = hanya jersey (framing kamera sudah pas), true = jersey + celana (kamera mungkin perlu disesuaikan).
 const SHOW_SHORTS = false;
 const JERSEY_HEIGHT = 2.4; // tinggi jersey di scene (kalau SHOW_SHORTS=false)
@@ -201,6 +203,7 @@ function buildJersey(src) {
   const s = (SHOW_SHORTS ? KIT_HEIGHT : JERSEY_HEIGHT) / (mx[1] - mn[1]);
   const Pf = new Float32Array(nv * 3);
   for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) Pf[i * 3 + k] = (Pn[i * 3 + k] - cen[k]) * s;
+  if (FLIP_FRONT) for (let i = 0; i < nv; i++) { Pf[i * 3] *= -1; Pf[i * 3 + 2] *= -1; } // putar 180° (x dan z dibalik)
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(Pf, 3));
@@ -219,7 +222,7 @@ function buildJersey(src) {
     aw += 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     au += 0.5 * Math.abs((Un[b * 2] - Un[a * 2]) * (Un[c * 2 + 1] - Un[a * 2 + 1]) - (Un[c * 2] - Un[a * 2]) * (Un[b * 2 + 1] - Un[a * 2 + 1]));
   }
-  const H = (jMaxY - jMinY) * s, jBottom = (jMinY - cen[1]) * s, jCx = ((jMinX + jMaxX) / 2 - cen[0]) * s;
+  const H = (jMaxY - jMinY) * s, jBottom = (jMinY - cen[1]) * s, jCx = (FLIP_FRONT ? -1 : 1) * ((jMinX + jMaxX) / 2 - cen[0]) * s;
   return {
     geometry: geo,
     map: src.material.map,
