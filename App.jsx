@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, MotionConfig, animate, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { OrbitControls, ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { Layers, Hash, Sparkles, Scissors, Send, Plus, Trash2, Eye, RotateCcw, Check, Download, ChevronRight } from "lucide-react";
 
@@ -38,7 +38,23 @@ function BagusMark({ className = "text-base" }) {
   );
 }
 
-/* ==================== TEKSTUR JERSEY (CANVAS) ==================== */
+/* ==================== MODEL 3D JERSEY (GLB) ==================== */
+// Taruh jersey.glb di folder yang sama dengan App.jsx (tidak perlu folder public)
+import jerseyUrl from "./jersey.glb?url";
+const MODEL_URL = jerseyUrl;
+useGLTF.preload(MODEL_URL);
+
+// Warna asli di tekstur model (ruang sRGB): hitam = badan, slate = lengan/panel, krem = list samping.
+// Shader mengganti ketiganya dengan warna seri yang dipilih, bayangan & lipatan kain tetap dipertahankan.
+const MODEL_PALETTE = [[9, 6, 9], [146, 153, 162], [221, 210, 184]].map((c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255));
+const ORIGINAL_SERIES = 2; // Series 02 memakai warna asli modelmu apa adanya
+// Area cetak nama & nomor di punggung (koordinat model): pusat x, pusat y, lebar, tinggi
+const BACK_PRINT = new THREE.Vector4(0, 0, 1, 2);
+const hexToVec = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+
 function makeBump() {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
@@ -50,149 +66,142 @@ function makeBump() {
     for (let x = 0; x < 256; x += 4) { g.beginPath(); g.arc(x + (y % 8 ? 0 : 2), y, 1.15, 0, 6.283); g.fill(); }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(22, 26);
+  t.repeat.set(120, 120); // UV model berupa atlas, jadi pengulangan dibuat lebih rapat
   return t;
 }
 
-function makeTexture(s, side, player = DEFAULT_PLAYER) {
-  const c = document.createElement("canvas");
-  const W = (c.width = 1024), H = (c.height = side === "sleeve" ? 512 : 1536);
-  const g = c.getContext("2d");
-  g.fillStyle = s.base;
-  g.fillRect(0, 0, W, H);
-  const text = (t, x, y, size, color = s.ink, maxW = 740, italic = true) => {
-    const logo = t === "BAGUS"; // kata BAGUS memakai font logo
+// Cetakan nama + nomor punggung (kanvas transparan, diproyeksikan ke punggung jersey oleh shader)
+function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
+  const g = canvas.getContext("2d");
+  const W = canvas.width;
+  g.clearRect(0, 0, W, canvas.height);
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  g.lineJoin = "round";
+  const name = (player?.name || "").trim() || DEFAULT_PLAYER.name;
+  const no = (player?.no || "").trim() || DEFAULT_PLAYER.no;
+  const put = (t, cy, size, color, font, maxW, stroke = 0) => {
+    g.font = `900 ${size}px ${font}`;
+    const y = cy + size * 0.36; // pusat visual huruf kapital
+    if (stroke) { g.lineWidth = stroke; g.strokeStyle = s.base; g.strokeText(t, W / 2, y, maxW); }
     g.fillStyle = color;
-    g.font = `${italic && !logo ? "italic " : ""}900 ${size}px ${logo ? BRAND_FONT : SPORT_DISPLAY}`;
-    g.textAlign = "center";
-    g.fillText(t, x, y, maxW);
+    g.fillText(t, W / 2, y, maxW);
   };
-
-  if (side === "sleeve") {
-    g.fillStyle = s.panel;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H * 0.72); g.quadraticCurveTo(W / 2, H * 0.55, 0, H * 0.72); g.fill();
-    g.fillStyle = s.base; g.fillRect(0, H - 88, W, 88);
-    g.fillStyle = s.trim; g.fillRect(0, H - 68, W, 10); g.fillRect(0, H - 46, W, 10);
-    return finish(c);
-  }
-
-  // panel lengkung kiri & kanan
-  [false, true].forEach((m) => {
-    const X = (x) => (m ? W - x : x);
-    g.fillStyle = s.trim;
-    g.beginPath(); g.moveTo(X(0), 420); g.bezierCurveTo(X(220), 620, X(240), 1050, X(195), H); g.lineTo(X(0), H); g.fill();
-    g.fillStyle = s.panel;
-    g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(310), 0);
-    g.bezierCurveTo(X(180), 160, X(290), 260, X(240), 390);
-    g.bezierCurveTo(X(160), 580, X(195), 1020, X(145), H); g.lineTo(X(0), H); g.fill();
-    g.strokeStyle = s.base; g.lineWidth = 8;
-    g.beginPath(); g.moveTo(X(235), 390); g.bezierCurveTo(X(160), 580, X(195), 1020, X(145), H); g.stroke();
-  });
-  g.fillStyle = s.base; g.fillRect(0, H - 36, W, 36);
-  g.fillStyle = s.trim; g.fillRect(0, H - 37, W, 6);
-
-  if (side === "front") {
-    g.fillStyle = s.trim;
-    g.beginPath(); g.moveTo(395, 0); g.lineTo(629, 0); g.lineTo(512, 235); g.fill();
-    g.strokeStyle = s.ink; g.lineWidth = 14;
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(320 + k * 24, 390); g.lineTo(342 + k * 24, 338); g.stroke(); }
-    g.beginPath(); g.arc(670, 365, 54, 0, 6.283); g.fillStyle = s.panel; g.fill();
-    g.lineWidth = 6; g.strokeStyle = s.trim; g.stroke();
-    text("BAGUS", 670, 376, 26, s.base, 90, false);
-    text("WEAR THE BEST", 512, 625, 76, s.ink, 540, false);
-    text("BAGUS ATHLETIC", 512, 680, 30, s.trim, 480);
-    g.fillStyle = "#090D16"; g.fillRect(725, H - 155, 42, 95);
-    text("B", 746, H - 95, 34, s.trim, 36);
-  } else {
-    const name = (player?.name || "").trim() || DEFAULT_PLAYER.name;
-    const no = (player?.no || "").trim() || DEFAULT_PLAYER.no;
-    text(name, 512, 355, name.length > 10 ? 96 : 122, s.ink, 580, false);
-    g.font = `900 470px ${SPORT_DISPLAY}`; g.textAlign = "center"; g.lineWidth = 14; g.strokeStyle = s.base;
-    g.strokeText(no, 512, 860); g.fillStyle = s.ink; g.fillText(no, 512, 860);
-    text("BAGUS", 512, 1060, 74, s.trim, 460);
-    text(IG.toUpperCase(), 512, 1115, 28, s.ink, 400, false);
-  }
-  return finish(c);
-}
-function finish(canvas) {
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+  put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860);
+  put(no, 1170, 640, s.ink, SPORT_DISPLAY, 900, 14);
+  put("BAGUS", 1894, 78, s.trim, BRAND_FONT, 520);
+  put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
 }
 
-/* ==================== MESH 3D JERSEY ==================== */
-// Panel depan & belakang bertemu rapat di jahitan samping dan garis bahu.
-const shoulderY = (ax) => 1.5 - 0.26 * Math.pow(Math.max(0, ax - 0.36) / 0.6, 1.15);
-function panelGeometry(front) {
-  const geo = new THREE.PlaneGeometry(1, 1, 72, 90);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const u = uv.getX(i), v = uv.getY(i), s = u * 2 - 1;
-    const hw = 0.94 * (1 - 0.09 * Math.sin(Math.PI * Math.min(1, v * 1.3))) * (1 + 0.05 * Math.exp(-(((v - 0.7) / 0.2) ** 2)));
-    const x = s * hw, ax = Math.abs(x);
-    const nx = ax < 0.37 ? 1 - ax / 0.37 : 0;
-    const cut = front ? 0.4 * Math.pow(nx, 1.3) : 0.09 * Math.pow(nx, 1.6); // V-neck depan, leher bulat belakang
-    const hem = -1.5 - 0.07 * (1 - s * s);
-    const y = hem + v * (shoulderY(ax) - cut - hem);
-    const f = Math.pow(THREE.MathUtils.clamp((shoulderY(ax) - y) / 0.5, 0, 1), 0.6);
-    pos.setXYZ(i, x, y, 0.34 * Math.pow(Math.max(0, 1 - s * s), 0.4) * f);
-  }
-  geo.computeVertexNormals();
-  return front ? geo : geo.rotateY(Math.PI); // belakang diputar 180° agar teks tidak terbalik
-}
+/* Patch shader MeshStandardMaterial: (1) recolor tekstur sesuai seri, (2) proyeksi nama/nomor di punggung */
+const FRAG_HEAD = `
+uniform vec3 uRef[3];
+uniform vec3 uTo[3];
+uniform float uRecolor;
+uniform sampler2D uDecal;
+uniform vec4 uRect;
+varying vec3 vOPos;
+varying vec3 vONrm;
+vec3 bgToS(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+vec3 bgToL(vec3 c){ return mix(c / 12.92, pow((max(c, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec2 bgFeat(vec3 g){ return vec2(dot(g, vec3(0.299, 0.587, 0.114)) / 0.15, (g.r - g.b) / 0.05); }
+`;
+const FRAG_BODY = `
+{
+  vec3 g = bgToS(clamp(diffuseColor.rgb, 0.0, 1.0));
+  vec2 f = bgFeat(g);
+  vec2 q0 = f - bgFeat(uRef[0]);
+  vec2 q1 = f - bgFeat(uRef[1]);
+  vec2 q2 = f - bgFeat(uRef[2]);
+  vec3 d = vec3(dot(q0, q0), dot(q1, q1), dot(q2, q2));
+  d -= min(d.x, min(d.y, d.z));
+  vec3 w = exp(-d * 1.5);
+  w /= (w.x + w.y + w.z);
+  vec3 rc = w.x * (uTo[0] + (g - uRef[0]) * 0.8)
+          + w.y * (uTo[1] + (g - uRef[1]) * 0.8)
+          + w.z * (uTo[2] + (g - uRef[2]) * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgToL(clamp(rc, 0.0, 1.0)), uRecolor);
 
-function Jersey({ series, fontsReady, previewPlayer }) {
+  vec2 duv = vec2(0.5 + (uRect.x - vOPos.x) / uRect.z, 0.5 + (vOPos.y - uRect.y) / uRect.w);
+  float inside = step(0.0, duv.x) * step(duv.x, 1.0) * step(0.0, duv.y) * step(duv.y, 1.0);
+  float outer = (1.0 - smoothstep(-0.45, -0.15, normalize(vONrm).z)) * step(vOPos.z, -0.3);
+  vec4 pr = texture2D(uDecal, duv);
+  diffuseColor.rgb = mix(diffuseColor.rgb, pr.rgb, pr.a * inside * outer);
+}
+`;
+
+function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
   const group = useRef();
   const spin = useRef(0);
+  const { scene } = useGLTF(MODEL_URL);
+  const mesh = useMemo(() => { let m = null; scene.traverse((o) => { if (!m && o.isMesh) m = o; }); return m; }, [scene]);
   const [player, setPlayer] = useState(previewPlayer);
   useEffect(() => {
     const t = setTimeout(() => setPlayer(previewPlayer), 120);
     return () => clearTimeout(t);
   }, [previewPlayer]);
+  useEffect(() => { onLoaded && onLoaded(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const target = useMemo(() => [series.base, series.panel, series.trim].map(hexToVec), [series]);
   const bump = useMemo(makeBump, []);
-  useEffect(() => () => bump.dispose(), [bump]);
-  const geo = useMemo(() => {
-    const pts = [[-0.37, 1.5, 0], [-0.185, 1.338, 0.17], [0, 1.1, 0.3], [0.185, 1.338, 0.17], [0.37, 1.5, 0], [0.2, 1.47, -0.06], [0, 1.41, -0.12], [-0.2, 1.47, -0.06]];
-    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), true);
-    return {
-      front: panelGeometry(true), back: panelGeometry(false),
-      collar: new THREE.TubeGeometry(curve, 96, 0.05, 14, true),
-      trim: new THREE.TubeGeometry(curve, 96, 0.017, 8, true),
-    };
+  const decal = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = 2048;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
   }, []);
-  const frontTex = useMemo(() => makeTexture(series, "front"), [series, fontsReady]);
-  const sleeveTex = useMemo(() => makeTexture(series, "sleeve"), [series, fontsReady]);
-  const backTex = useMemo(() => makeTexture(series, "back", player), [series, fontsReady, player]);
-  useEffect(() => () => frontTex.dispose(), [frontTex]);
-  useEffect(() => () => sleeveTex.dispose(), [sleeveTex]);
-  useEffect(() => () => backTex.dispose(), [backTex]);
+  const uniforms = useMemo(() => ({
+    uRef: { value: MODEL_PALETTE },
+    uTo: { value: target.map((v) => v.clone()) },
+    uRecolor: { value: series.id === ORIGINAL_SERIES ? 0 : 1 },
+    uDecal: { value: decal },
+    uRect: { value: BACK_PRINT },
+  }), [decal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ map: mesh.material.map, bumpMap: bump, bumpScale: 0.01, roughness: 0.78, metalness: 0.04 });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vOPos;\nvarying vec3 vONrm;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvOPos = position;\nvONrm = normal;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
+        .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
+    };
+    m.customProgramCacheKey = () => "bagus-jersey-v1";
+    return m;
+  }, [mesh, bump, uniforms]);
+
+  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => bump.dispose(), [bump]);
+  useEffect(() => () => decal.dispose(), [decal]);
+  useEffect(() => { drawBackPrint(decal.image, series, player); decal.needsUpdate = true; }, [decal, series, player, fontsReady]);
   useEffect(() => { spin.current = -Math.PI * 2; }, [series]); // putaran 360° saat ganti desain
+
   useFrame((_, dt) => {
+    const d = Math.min(dt, 0.05);
     spin.current = THREE.MathUtils.damp(spin.current, 0, 6, dt);
     group.current.rotation.y = spin.current;
+    const k = 1 - Math.exp(-7 * d); // warna berpindah halus saat ganti seri
+    uniforms.uTo.value.forEach((v, i) => v.lerp(target[i], k));
+    uniforms.uRecolor.value += ((series.id === ORIGINAL_SERIES ? 0 : 1) - uniforms.uRecolor.value) * k;
   });
 
-  /* GANTI DENGAN MODEL ASLI: const { nodes } = useGLTF('/models/jersey.glb') (import useGLTF dari drei),
-     lalu render nodes.* dan pasang frontTex / backTex / sleeveTex (set texture.flipY = false untuk GLB). */
-  const fabric = (map) => <meshStandardMaterial map={map} bumpMap={bump} bumpScale={0.012} roughness={0.76} metalness={0.04} side={THREE.DoubleSide} />;
   return (
     <group ref={group}>
-      <mesh geometry={geo.front}>{fabric(frontTex)}</mesh>
-      <mesh geometry={geo.back}>{fabric(backTex)}</mesh>
-      <mesh geometry={geo.collar} scale={[1, 1, 1.03]}><meshStandardMaterial color={series.base} roughness={0.7} /></mesh>
-      <mesh geometry={geo.trim} position={[0, 0.03, 0.01]} scale={[1.02, 1, 1.04]}><meshStandardMaterial color={series.trim} roughness={0.55} /></mesh>
-      {[-1, 1].map((d) => (
-        <group key={d} position={[d * 1.14, 0.79, 0]} rotation={[0, 0, d]} scale={[1, 1, 0.6]}>
-          <mesh><cylinderGeometry args={[0.34, 0.215, 0.85, 48, 1, true]} />{fabric(sleeveTex)}</mesh>
-          <mesh position={[0, -0.425, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.215, 0.026, 12, 48]} /><meshStandardMaterial color={series.base} roughness={0.75} />
-          </mesh>
-        </group>
-      ))}
+      <mesh geometry={mesh.geometry} material={material} />
     </group>
   );
+}
+
+// Kalau file GLB tidak ditemukan, halaman tetap jalan (jersey tidak muncul) dan error tampil di console
+class ModelBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err) { console.error("Gagal memuat " + MODEL_URL + ". Pastikan jersey.glb ada di folder yang sama dengan App.jsx", err); this.props.onFail?.(); }
+  render() { return this.state.failed ? null : this.props.children; }
 }
 
 /* Kamera: posisi mengikuti section, offset layar menggeser jersey tanpa mengubah titik putar */
@@ -253,10 +262,10 @@ function Preloader({ onDone, ready }) {
     const a = animate(0, 100, { duration: 4.5, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => setN(Math.round(v)), onComplete: () => setDone(true) });
     return () => a.stop();
   }, []);
-  // tunggu font siap supaya jersey pertama langsung tampil benar (maksimal 2,5 detik)
+  // tunggu font + model 3D siap supaya jersey pertama langsung tampil benar (maksimal 6 detik)
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(onDone, ready ? 450 : 2500);
+    const t = setTimeout(onDone, ready ? 450 : 6000);
     return () => clearTimeout(t);
   }, [done, ready]);
   const status = n < 35 ? "Memuat model 3D" : n < 75 ? "Menyiapkan tekstur kain" : n < 100 ? "Hampir siap" : "Siap ditampilkan";
@@ -573,6 +582,7 @@ export default function App() {
   const [active, setActive] = useState(SERIES[0]);
   const [previewPlayer, setPreviewPlayer] = useState(DEFAULT_PLAYER);
   const [fontsReady, setFontsReady] = useState(false);
+  const [modelReady, setModelReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("hero");
   const [stage, setStage] = useState(null);
@@ -624,7 +634,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <main style={{ fontFamily: APPLE_SANS }} className={`overflow-x-clip transition-colors duration-500 ${isLight ? "bg-[#F5F5F7] text-[#1D1D1F]" : "bg-[#0B1120] text-white"}`}>
         <style>{FONT_FACE}</style>
-        <AnimatePresence>{loading && <Preloader onDone={() => setLoading(false)} ready={fontsReady} />}</AnimatePresence>
+        <AnimatePresence>{loading && <Preloader onDone={() => setLoading(false)} ready={fontsReady && modelReady} />}</AnimatePresence>
         <Navbar mode={mode} isLight={isLight} />
         <Backdrop isLight={isLight} hero={mode === "hero"} />
 
@@ -633,7 +643,11 @@ export default function App() {
             <ambientLight intensity={isLight ? 0.95 : 0.78} />
             <directionalLight position={[3, 5, 5]} intensity={1.45} />
             <directionalLight position={[-4, 2, -4]} intensity={1.8} color="#38BDF8" />
-            <Jersey series={active} fontsReady={fontsReady} previewPlayer={previewPlayer} />
+            <ModelBoundary onFail={() => setModelReady(true)}>
+              <Suspense fallback={null}>
+                <Jersey series={active} fontsReady={fontsReady} previewPlayer={previewPlayer} onLoaded={() => setModelReady(true)} />
+              </Suspense>
+            </ModelBoundary>
             <Environment resolution={128}><Lightformer position={[0, 3, 4]} scale={[6, 2, 1]} /></Environment>
             <ContactShadows position={[0, -1.75, 0]} opacity={isLight ? 0.3 : 0.65} blur={2.4} scale={7} far={3} resolution={256} />
             {mode === "catalog" && stage && <OrbitControls domElement={stage} enablePan={false} enableDamping dampingFactor={0.08} minDistance={3} maxDistance={14} minPolarAngle={1.12} maxPolarAngle={2.02} autoRotate={auto} onChange={(e) => setSide(sideOf(e.target.getAzimuthalAngle()))} onStart={() => { goal.current = null; setTouched(true); }} />}
