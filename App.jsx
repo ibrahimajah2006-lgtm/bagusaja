@@ -26,7 +26,7 @@ const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 /* ==================== PENGATURAN MODEL 3D ==================== */
 // Di dalam /models/jersey.glb ada 2 mockup (sisi kiri & kanan sumbu X). Pilih mana yang dipakai:
 // "left" = mockup di sisi X negatif, "right" = mockup di sisi X positif. Kalau yang tampil ternyata kurang bagus, tinggal balik nilainya.
-const KEEP_SIDE = "left";
+const KEEP_SIDE = "right";
 // Kalau tampak Depan menampilkan punggung (dan sebaliknya), ubah jadi true: model diputar 180° di sumbu tegak.
 const FLIP_FRONT = false;
 // Tiap mockup berisi jersey + celana. false = hanya jersey (framing kamera sudah pas), true = jersey + celana (kamera mungkin perlu disesuaikan).
