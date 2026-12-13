@@ -33,6 +33,9 @@ const FLIP_FRONT = true;
 const SHOW_SHORTS = false;
 const JERSEY_HEIGHT = 2.4; // tinggi jersey di scene (kalau SHOW_SHORTS=false)
 const KIT_HEIGHT = 3.5;    // tinggi total jersey+celana di scene (kalau SHOW_SHORTS=true)
+// Cetakan dada depan: logo BAGUS di dada (sisi kiri pemakai) + sponsor di tengah. Kosongkan SPONSOR_NAME ("") kalau tidak mau sponsor.
+const SPONSOR_NAME = "Spotify";
+const SPONSOR_COLOR = "#1DB954"; // warna ikon sponsor
 const NORMAL_SMOOTHING = 3; // 0 = kasar, makin besar makin mulus (3 sudah pas, kerah tetap tegas)
 
 const APPLE_SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", sans-serif';
@@ -233,6 +236,8 @@ function buildJersey(src) {
     shorts: new THREE.Vector2((shortsTopRaw - cen[1]) * s, (mn[1] - cen[1]) * s),
     // area cetak punggung: x tengah, y tengah, lebar, tinggi (rasio 1:2 sesuai kanvas 1024x2048)
     printRect: new THREE.Vector4(jCx, jBottom + 0.4875 * H, 0.4025 * H, 0.805 * H),
+    // area cetak dada depan: kotak 0.5 x 0.5 tinggi jersey, di bawah kerah
+    frontRect: new THREE.Vector4(jCx, jBottom + 0.53 * H, 0.5 * H, 0.5 * H),
   };
 }
 
@@ -259,12 +264,55 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
   put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
 }
 
+// Logo BAGUS (hasil trace dari gambar logo, ditanam sebagai path vektor supaya tidak butuh file tambahan)
+const BAGUS_LOGO = { w: 1126, h: 1000, d: "M329 1 L1084 0 L1090 3 L1097 3 L1102 5 L1109 9 L1120 20 L1123 26 L1126 39 L1126 51 L1124 56 L1123 63 L1111 98 L1099 137 L1094 149 L1094 153 L1091 157 L1091 162 L1075 207 L1075 213 L1072 217 L1072 222 L1067 233 L1064 247 L1059 260 L1058 266 L1040 319 L1039 324 L1037 328 L1036 334 L1024 370 L1023 376 L1021 380 L1020 385 L1015 396 L1014 401 L1009 419 L995 457 L988 471 L975 488 L968 497 L953 508 L941 516 L908 529 L892 535 L887 536 L882 538 L878 538 L870 541 L870 543 L881 544 L887 546 L903 546 L908 549 L923 549 L929 551 L934 552 L948 558 L956 563 L968 574 L977 589 L979 596 L980 603 L982 607 L982 627 L977 649 L972 661 L971 666 L969 671 L969 675 L966 679 L966 684 L953 721 L952 726 L947 738 L947 744 L936 774 L936 779 L928 800 L928 805 L925 809 L925 813 L920 825 L920 831 L917 836 L917 840 L915 844 L912 853 L911 857 L909 861 L909 866 L904 880 L903 884 L898 896 L898 901 L888 930 L887 935 L885 940 L884 945 L879 963 L868 980 L861 987 L851 993 L843 997 L838 997 L834 1000 L831 1000 L33 1000 L21 997 L13 993 L8 988 L3 980 L0 969 L2 949 L12 921 L12 915 L15 911 L15 906 L21 888 L33 853 L34 846 L42 825 L43 820 L52 793 L53 787 L55 783 L56 778 L61 766 L61 760 L64 756 L64 752 L66 748 L69 736 L72 732 L72 728 L75 723 L75 718 L80 706 L80 700 L85 690 L89 676 L91 672 L91 666 L104 630 L105 623 L115 594 L116 589 L121 575 L126 568 L146 547 L160 539 L274 489 L283 484 L317 470 L332 462 L343 459 L387 439 L404 432 L430 420 L435 418 L444 414 L448 413 L457 408 L535 375 L550 367 L573 358 L634 329 L644 325 L672 312 L726 282 L762 257 L772 249 L783 238 L791 228 L795 221 L794 207 L789 202 L782 198 L748 198 L741 201 L732 201 L725 204 L718 204 L711 206 L704 207 L699 209 L694 209 L688 212 L683 212 L669 217 L662 218 L650 222 L645 223 L631 228 L626 228 L613 233 L609 234 L605 236 L600 237 L589 242 L584 242 L551 255 L539 258 L499 274 L494 275 L464 287 L446 294 L430 301 L419 305 L403 312 L392 315 L376 323 L365 326 L355 331 L236 380 L222 383 L211 383 L202 380 L195 376 L191 372 L184 360 L184 342 L229 209 L233 194 L240 175 L241 169 L246 158 L246 153 L252 135 L267 92 L271 77 L276 66 L276 60 L282 44 L284 37 L293 24 L300 16 L315 6Z M560 622 L551 628 L478 659 L474 662 L467 668 L464 675 L461 684 L460 688 L455 700 L455 706 L449 723 L442 744 L441 748 L436 760 L434 771 L438 781 L448 785 L526 785 L536 782 L547 771 L553 753 L553 749 L555 745 L556 740 L562 722 L566 710 L569 696 L577 676 L578 669 L585 649 L588 637 L585 629 L579 623Z" };
+const BAGUS_LOGO_PATH = typeof Path2D !== "undefined" ? new Path2D(BAGUS_LOGO.d) : null;
+
+// Cetakan dada depan (kanvas 1024x1024 = area dada di model): logo BAGUS di sisi kiri pemakai, sponsor di tengah
+function drawFrontPrint(canvas, s) {
+  const g = canvas.getContext("2d");
+  const W = canvas.width;
+  g.clearRect(0, 0, W, canvas.height);
+  g.textBaseline = "alphabetic";
+  g.lineJoin = "round";
+  if (BAGUS_LOGO_PATH) {
+    const h = 235, k = h / BAGUS_LOGO.h, w = BAGUS_LOGO.w * k;
+    g.save();
+    g.translate(748 - w / 2, 225 - h / 2);
+    g.scale(k, k);
+    g.fillStyle = s.ink;
+    g.fill(BAGUS_LOGO_PATH);
+    g.restore();
+  }
+  if (SPONSOR_NAME) {
+    const size = 165, r = 68, gap = 32;
+    g.font = `800 ${size}px ${SPORT_DISPLAY}`;
+    const tw = Math.min(g.measureText(SPONSOR_NAME).width, 700);
+    const total = r * 2 + gap + tw;
+    const x0 = W / 2 - total / 2, cy = 590;
+    // ikon sponsor sederhana (lingkaran + tiga gelombang). Ganti dengan logo resmi sponsor kalau sudah ada.
+    g.fillStyle = SPONSOR_COLOR;
+    g.beginPath(); g.arc(x0 + r, cy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#0B1120"; g.lineCap = "round";
+    [[0.62, -0.30, 0.17], [0.52, 0.02, 0.14], [0.40, 0.31, 0.11]].forEach(([hw, dy, lw]) => {
+      const cx = x0 + r, y = cy + r * dy;
+      g.lineWidth = r * lw * 1.3;
+      g.beginPath(); g.moveTo(cx - r * hw, y + r * 0.08); g.quadraticCurveTo(cx, y - r * 0.28, cx + r * hw, y + r * 0.08); g.stroke();
+    });
+    g.textAlign = "left";
+    g.fillStyle = s.ink;
+    g.fillText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
+  }
+}
+
 /* Patch shader MeshStandardMaterial: (1) warna per area (badan / lengan / list) dari seri terpilih, bayangan kain dari tekstur model tetap dipakai,
    (2) proyeksi nama & nomor di punggung. Tekstur bawaan model berupa abu-abu polos, jadi pewarnaan ditentukan dari posisi di jersey. */
 const FRAG_HEAD = `
 uniform vec3 uTo[3];
 uniform sampler2D uDecal;
 uniform vec4 uRect;
+uniform sampler2D uFDecal;
+uniform vec4 uFRect;
 uniform vec4 uKit;
 uniform vec2 uShorts;
 varying vec3 vOPos;
@@ -315,6 +363,13 @@ const FRAG_BODY = `
   float outer = (1.0 - smoothstep(-0.45, -0.15, normalize(vONrm).z)) * step(vOPos.z, 0.0) * (gl_FrontFacing ? 1.0 : 0.0);
   vec4 pr = texture2D(uDecal, duv);
   diffuseColor.rgb = mix(diffuseColor.rgb, pr.rgb, pr.a * inside * outer);
+
+  // logo & sponsor di dada depan (+Z), hanya di permukaan luar
+  vec2 fuv = vec2(0.5 + (vOPos.x - uFRect.x) / uFRect.z, 0.5 + (vOPos.y - uFRect.y) / uFRect.w);
+  float fin = step(0.0, fuv.x) * step(fuv.x, 1.0) * step(0.0, fuv.y) * step(fuv.y, 1.0);
+  float fout = smoothstep(0.15, 0.45, normalize(vONrm).z) * step(0.0, vOPos.z) * (gl_FrontFacing ? 1.0 : 0.0);
+  vec4 fp = texture2D(uFDecal, fuv);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fp.rgb, fp.a * fin * fout);
 }
 `;
 
@@ -349,13 +404,23 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
     t.anisotropy = 8;
     return t;
   }, []);
+  const decalF = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = 1024;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, []);
   const uniforms = useMemo(() => ({
     uTo: { value: target.map((v) => v.clone()) },
     uDecal: { value: decal },
     uRect: { value: kit.printRect },
+    uFDecal: { value: decalF },
+    uFRect: { value: kit.frontRect },
     uKit: { value: kit.kit },
     uShorts: { value: kit.shorts },
-  }), [decal, kit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [decal, decalF, kit]); // eslint-disable-line react-hooks/exhaustive-deps
   const material = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ map: kit.map, bumpMap: dryfit, bumpScale: 0.5, roughness: 0.78, metalness: 0.04, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
@@ -367,15 +432,17 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v2";
+    m.customProgramCacheKey = () => "bagus-jersey-v3";
     return m;
   }, [kit, dryfit, uniforms]);
 
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => () => dryfit.dispose(), [dryfit]);
   useEffect(() => () => decal.dispose(), [decal]);
+  useEffect(() => () => decalF.dispose(), [decalF]);
   useEffect(() => () => kit.geometry.dispose(), [kit]);
   useEffect(() => { drawBackPrint(decal.image, series, player); decal.needsUpdate = true; }, [decal, series, player, fontsReady]);
+  useEffect(() => { drawFrontPrint(decalF.image, series); decalF.needsUpdate = true; }, [decalF, series, fontsReady]);
   useEffect(() => { spin.current = -Math.PI * 2; }, [series]); // putaran 360° saat ganti desain
 
   useFrame((_, dt) => {
