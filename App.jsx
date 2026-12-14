@@ -44,7 +44,6 @@ const SPORT_DISPLAY = '"Space Grotesk", "Plus Jakarta Sans", sans-serif';
 const BRAND_FONT = '"BagusLogo", "Space Grotesk", sans-serif';
 const FONT_FACE = `@font-face{font-family:"BagusLogo";src:url("/fonts/bagus.woff2") format("woff2"),url("/fonts/bagus.otf") format("opentype"),url("/fonts/bagus.ttf") format("truetype");font-weight:100 900;font-display:swap}`;
 
-
 /* ==================== MODEL 3D JERSEY (GLB) ==================== */
 // Taruh jersey.glb di folder yang sama dengan App.jsx (tidak perlu folder public/models)
 import jerseyUrl from "./jersey.glb?url";
@@ -269,6 +268,7 @@ function BagusMark({ className = "text-base", showText = true, iconClass = "h-5 
     </span>
   );
 }
+
 // Cetakan dada depan (kanvas 1024x1024 = area dada di model): logo BAGUS di sisi kiri pemakai, sponsor di tengah
 function drawFrontPrint(canvas, s) {
   const g = canvas.getContext("2d");
@@ -585,7 +585,7 @@ function Navbar({ mode, isLight }) {
         className={`flex items-center gap-0.5 whitespace-nowrap rounded-full border p-1 text-[11px] backdrop-blur-2xl transition-colors duration-500 sm:gap-1 sm:p-1.5 sm:text-sm ${
           isLight ? "border-black/10 bg-white/75 text-[#1D1D1F] shadow-[0_8px_30px_rgba(0,0,0,0.08)]" : "border-white/15 bg-[#0B1120]/75 text-white shadow-[0_8px_30px_rgba(0,0,0,0.3)]"}`}>
         <span className="hidden px-2.5 sm:block"><BagusMark iconClass="h-4 w-auto" /></span>
-<span className="px-2 sm:hidden"><BagusMark showText={false} iconClass="h-4 w-auto text-[#38BDF8]" /></span>
+        <span className="px-2 sm:hidden"><BagusMark showText={false} iconClass="h-4 w-auto text-[#38BDF8]" /></span>
         {[["hero", "Overview", "Home"], ["tech", "Spesifikasi", "Spek"], ["catalog", "3D Preview", "3D"]].map(([id, t, short]) => (
           <button key={id} onClick={() => go(id)} className="relative rounded-full px-2.5 py-2 font-medium sm:px-4">
             {mode === id && <motion.span layoutId="liquidNavPill" transition={{ type: "spring", stiffness: 400, damping: 30 }} className={`absolute inset-0 rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/15"}`} />}
@@ -650,13 +650,14 @@ header{display:flex;justify-content:space-between;align-items:flex-end;padding-b
 .b{font-size:30px;font-weight:900;font-style:italic;color:#1746A2;letter-spacing:-.03em}.m{color:#6e6e73;font-size:11px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.c{background:#f5f5f7;border-radius:12px;padding:10px 12px}
 .c small{display:block;color:#6e6e73;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
-table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10px;text-transform:uppercase;color:#6e6e73;border-bottom:1px solid #d2d2d7;padding:6px 8px}
+table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+th{text-align:left;font-size:10px;text-transform:uppercase;color:#6e6e73;border-bottom:1px solid #d2d2d7;padding:6px 8px}
 td{padding:7px 8px;border-bottom:1px solid #eee}.n{font-weight:800;color:#1746A2}
 .t{margin:16px 0 0 auto;width:58%}.t div{display:flex;justify-content:space-between;padding:3px 0}.t .g{border-top:2px solid #1d1d1f;margin-top:6px;padding-top:8px;font-size:17px;font-weight:800}
 footer{margin-top:22px;color:#6e6e73;font-size:11px;text-align:center}</style></head><body>
-<header><div><div class="b">/// BAGUS</div><div class="m">Build Athletic Gear Unmatched Style · ${IG}</div></div>
+<header><div><div class="b">BAGUS</div><div class="m">Build Athletic Gear Unmatched Style · ${IG}</div></div>
 <div style="text-align:right"><b>LEMBAR PESANAN TIM</b><div class="m">${code} · ${date}</div></div></header>
-<div class="grid"><div class="c"><small>Tim</small>${esc(team || "-")}</div><div class="c"><small>Desain</small>${esc(label(active))}</div><div class="c"><small>Total</small>${total} pcs · ${recap}</div></div>
+<div class="grid"><div class="c"><small>Tim</small>${esc(team || "-")}</div><div class="c"><small>Desain</small>${esc(label(active))}</div><div class="c"><small>Total</small>${total} setel · ${recap}</div></div>
 <table><thead><tr><th>#</th><th>Nama Punggung</th><th>No.</th><th>Ukuran</th><th>Lengan</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="t"><div><span>Subtotal</span><span>${rupiah(subtotal)}</span></div><div><span>Diskon</span><span>- ${rupiah(discount)}</span></div><div class="g"><span>Estimasi Total</span><span>${rupiah(price)}</span></div></div>
 <footer>Lampirkan PDF ini saat konfirmasi di WhatsApp BAGUS ${WA_LABEL}. Harga final dikonfirmasi admin.</footer>
@@ -730,7 +731,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
   const message = [
     "*ORDER JERSEY CUSTOM — BAGUS*", `Tim: ${team || "-"}`, `Desain: ${label(active)}`, "",
     ...list.map((p, i) => `${i + 1}. ${p.name} | #${p.no} | ${p.size}${p.long ? " | Lengan Panjang" : ""}`),
-    "", `Rekap Ukuran: ${recap}`, `Total: ${total} Pcs`, `Estimasi Harga: ${rupiah(price)}`,
+    "", `Rekap Ukuran: ${recap}`, `Total: ${total} Setel`, `Estimasi Harga: ${rupiah(price)}`,
   ].join("\n");
   const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`;
   const handlePDF = () => {
@@ -752,7 +753,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
             <Eye size={16} /> Lihat Punggung ({previewPlayer.name} #{previewPlayer.no})
           </button>
         </div>
-        <Reveal><p className="text-sm text-[#6E6E73] sm:text-base">Minimal pemesanan {MIN_ORDER} pcs. XXL +{rupiah(XXL_EXTRA)}, lengan panjang +{rupiah(LONG_EXTRA)}. Diskon otomatis 5% (≥12 pcs) dan 10% (≥24 pcs).</p></Reveal>
+        <Reveal><p className="text-sm text-[#6E6E73] sm:text-base">Minimal pemesanan {MIN_ORDER} setel (baju + celana). XXL +{rupiah(XXL_EXTRA)}, lengan panjang +{rupiah(LONG_EXTRA)}. Diskon otomatis 5% (≥12 setel) dan 10% (≥24 setel).</p></Reveal>
         <input className={`${field} w-full bg-white shadow-sm`} placeholder="Nama tim atau klub Anda" aria-label="Nama tim" value={team} onChange={(e) => setTeam(e.target.value)} />
 
         <div className="space-y-4 rounded-[28px] border border-black/[0.06] bg-white p-5 shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:p-6"
@@ -813,13 +814,13 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
             <span className="h-10 w-10 shrink-0 rounded-xl border border-white/20" style={{ background: `linear-gradient(135deg, ${active.base} 50%, ${active.panel} 50%)` }} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{label(active)}</p>
-              <p className="text-xs text-[#38BDF8]">{rupiah(active.price)} / pcs (harga dasar)</p>
+              <p className="text-xs text-[#38BDF8]">{rupiah(active.price)} / setel (harga dasar)</p>
             </div>
           </div>
           <div className="h-1.5 rounded-full bg-white/15"><motion.div animate={{ width: `${Math.min(100, (total / MIN_ORDER) * 100)}%` }} className="h-full rounded-full bg-[#38BDF8]" /></div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold">{total} / {MIN_ORDER} Pcs
+              <p className="text-sm font-semibold">{total} / {MIN_ORDER} Setel
                 <span className="font-normal text-slate-400">{total < MIN_ORDER ? ` — Tambah ${MIN_ORDER - total} pemain lagi` : dupes.length ? " — Ada nomor kembar" : complete ? " — Siap dikirim" : " — Lengkapi data"}</span>
               </p>
               <p className="mt-1 text-xs text-slate-400">{recap || "Belum ada pemain dipilih"}</p>
@@ -938,8 +939,8 @@ export default function App() {
               </Reveal>
               <Reveal delay={0.32}>
                 <p className="mt-4 flex items-center gap-2 text-xs text-slate-300 sm:text-sm">
-                  <span className="rounded-full bg-[#FACC15] px-3 py-1 font-bold text-[#0B1120]">Mulai {rupiah(Math.min(...SERIES.map((x) => x.price)))} / pcs</span>
-                  Min. order {MIN_ORDER} pcs
+                  <span className="rounded-full bg-[#FACC15] px-3 py-1 font-bold text-[#0B1120]">Mulai {rupiah(Math.min(...SERIES.map((x) => x.price)))} / setel</span>
+                  Min. order {MIN_ORDER} setel
                 </p>
               </Reveal>
               {[["left-[7vw]", "Full Sublimation"], ["right-[7vw]", "Custom Nama & Nomor"]].map(([pos, t], i) => (
