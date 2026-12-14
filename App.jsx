@@ -15,10 +15,10 @@ const LONG_EXTRA = 20000;
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const DEFAULT_PLAYER = { name: "PRATAMA", no: "10" };
 const SERIES = [
-  { id: 1, name: "Royal Azure", edition: "Signature Home", base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 185000 },
-  { id: 2, name: "Obsidian Slate", edition: "Pro Kit", base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 195000 },
-  { id: 3, name: "Arctic Ice", edition: "Clean White Kit", base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 185000 },
-  { id: 4, name: "Electric Sky", edition: "Training Series", base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 170000 },
+  { id: 1, name: "Royal Azure", edition: "Signature Home", base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
+  { id: 2, name: "Obsidian Slate", edition: "Pro Kit", base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 150000 },
+  { id: 3, name: "Arctic Ice", edition: "Clean White Kit", base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 150000 },
+  { id: 4, name: "Electric Sky", edition: "Training Series", base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
 ];
 const label = (s) => `Series 0${s.id} — ${s.name} (${s.edition})`;
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
