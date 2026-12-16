@@ -20,7 +20,7 @@ const DEFAULT_PLAYER = { name: "PRATAMA", no: "10" };
 const SERIES = [
   { id: 1, code: "BGS.001", name: "Terraflow", bestSeller: true, pattern: 1, base: "#F6F4EA", panel: "#364B1B", trim: "#ABA88F", ink: "#273812", price: 150000 },
   { id: 2, code: "BGS.002", name: "Slate Mist", bestSeller: true, pattern: 2, base: "#F8FAFC", panel: "#111318", trim: "#CBD5E1", ink: "#111318", price: 150000 },
-  { id: 3, code: "BGS.003", name: "Royal Stripe", bestSeller: true, pattern: 3, base: "#10233F", panel: "#0A0D12", trim: "#DC2626", ink: "#FFFFFF", price: 150000 },
+  { id: 3, code: "BGS.003", name: "Royal Stripe", bestSeller: true, pattern: 3, base: "#FFFFFF", panel: "#10233F", trim: "#DC2626", ink: "#10233F", price: 150000 },
   { id: 4, code: "BGS.004", name: "Blush Surge", bestSeller: true, pattern: 4, base: "#F472B6", panel: "#FBCFE8", trim: "#111318", ink: "#111318", price: 150000 },
 ];
 const BEST_SELLERS = SERIES.filter((s) => s.bestSeller).slice(0, 4);
@@ -245,11 +245,10 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
   g.lineJoin = "round";
   const name = (player?.name || "").trim() || DEFAULT_PLAYER.name;
   const no = (player?.no || "").trim() || DEFAULT_PLAYER.no;
-  const strokeCol = s.pattern === 3 ? s.panel : s.base;
   const put = (t, cy, size, color, font, maxW, stroke = 0) => {
     g.font = `900 ${size}px ${font}`;
     const y = cy + size * 0.36; // pusat visual huruf kapital
-    if (stroke) { g.lineWidth = stroke; g.strokeStyle = strokeCol; g.strokeText(t, W / 2, y, maxW); }
+    if (stroke) { g.lineWidth = stroke; g.strokeStyle = s.base; g.strokeText(t, W / 2, y, maxW); }
     g.fillStyle = color;
     g.fillText(t, W / 2, y, maxW);
   };
@@ -281,7 +280,6 @@ function drawFrontPrint(canvas, s) {
   g.clearRect(0, 0, W, canvas.height);
   g.textBaseline = "alphabetic";
   g.lineJoin = "round";
-  const strokeCol = s.pattern === 3 ? s.panel : s.base;
   if (BAGUS_LOGO_PATH) {
     const h = 235, k = h / BAGUS_LOGO.h, w = BAGUS_LOGO.w * k;
     g.save();
@@ -289,7 +287,7 @@ function drawFrontPrint(canvas, s) {
     g.scale(k, k);
     if (s.pattern > 0) {
       g.lineWidth = 65;
-      g.strokeStyle = strokeCol;
+      g.strokeStyle = s.base;
       g.stroke(BAGUS_LOGO_PATH);
     }
     g.fillStyle = s.ink;
@@ -315,7 +313,7 @@ function drawFrontPrint(canvas, s) {
     g.fillStyle = s.ink;
     if (s.pattern > 0) {
       g.lineWidth = 16;
-      g.strokeStyle = strokeCol;
+      g.strokeStyle = s.base;
       g.strokeText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
     }
     g.fillText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
@@ -437,42 +435,43 @@ const FRAG_BODY = `
     col = mix(jCol, sCol, isS);
 
   } else if (abs(uPattern - 3.0) < 0.25) {
-    // ===== BGS.003: ROYAL STRIPE =====
-    // uTo[0]=midnight navy (#10233F), uTo[1]=hitam (#0A0D12), uTo[2]=merah (#DC2626)
-    float s1 = bgEdge(ax - 0.052);
-    float s2 = bgEdge(ax - 0.138);
-    vec3 stripeCol = mix(uTo[0], uTo[1], s1 * (1.0 - s2));
-    float pin = max(1.0 - bgEdge(abs(ax - 0.052) - 0.0055), 1.0 - bgEdge(abs(ax - 0.138) - 0.0055));
+    // ===== BGS.003: ROYAL STRIPE (DOMINAN PUTIH) =====
+    // uTo[0]=putih (#FFFFFF), uTo[1]=midnight navy (#10233F), uTo[2]=merah (#DC2626)
+    float s1 = bgEdge(ax - 0.048);
+    float s2 = bgEdge(ax - 0.145);
+    // Tengah navy, dua jalur lebar kiri-kanan dominan putih, strip tipis luar navy
+    vec3 stripeCol = mix(uTo[1], uTo[0], s1 * (1.0 - s2));
+    float pin = max(1.0 - bgEdge(abs(ax - 0.048) - 0.0055), 1.0 - bgEdge(abs(ax - 0.145) - 0.0055));
     vec3 jCol = mix(stripeCol, uTo[2], pin);
 
-    // Bahu raglan atas navy + lengan bawah hitam dengan strip merah & ujung navy
+    // Bahu raglan atas midnight navy + lengan bawah dominan putih dengan strip merah & manset navy
     float inArm = bgEdge(ax - seamX);
     float upperRaglan = bgEdge(py - 0.54) * inArm * (1.0 - bgEdge(armR - 0.195));
     float lowerSleeve = bgEdge(py - 0.44) * bgEdge(ax - 0.26) * bgEdge(armR - 0.195);
     float sleeveRed = lowerSleeve * (1.0 - bgEdge(abs(armR - 0.285) - 0.013));
     float sleeveCuff = lowerSleeve * bgEdge(armR - 0.312);
-    jCol = mix(jCol, uTo[0], upperRaglan);
-    jCol = mix(jCol, uTo[1], lowerSleeve);
+    jCol = mix(jCol, uTo[1], upperRaglan);
+    jCol = mix(jCol, uTo[0], lowerSleeve);
     jCol = mix(jCol, uTo[2], sleeveRed);
-    jCol = mix(jCol, uTo[0], sleeveCuff);
+    jCol = mix(jCol, uTo[1], sleeveCuff);
 
     // Panel samping pinggang merah melengkung
     float waistRed = (1.0 - bgEdge(py - 0.54)) * bgEdge(ax - sideCurve);
     jCol = mix(jCol, uTo[2], waistRed);
 
-    // Kerah V-polo navy dengan list merah
+    // Kerah V-polo midnight navy dengan list merah
     float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
     float collarNavy = bgEdge(py - neckY) * bgEdge(0.135 - ax);
     float collarRed = (1.0 - bgEdge(abs(py - (neckY + 0.014)) - 0.007)) * bgEdge(0.135 - ax);
-    jCol = mix(jCol, uTo[0], collarNavy);
+    jCol = mix(jCol, uTo[1], collarNavy);
     jCol = mix(jCol, uTo[2], collarRed);
 
-    // Celana Royal Stripe: navy + garis samping hitam & pinstripe merah
+    // Celana Royal Stripe: midnight navy + garis samping putih & pinstripe merah
     float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
     float sEdgeX = 0.215 - 0.040 * pow(legT, 1.2);
-    float sSideBlk = bgEdge(ax - sEdgeX);
+    float sSideWht = bgEdge(ax - sEdgeX);
     float sSideRed = 1.0 - bgEdge(abs(ax - sEdgeX) - 0.006);
-    vec3 sCol = mix(uTo[0], uTo[1], sSideBlk);
+    vec3 sCol = mix(uTo[1], uTo[0], sSideWht);
     sCol = mix(sCol, uTo[2], sSideRed * (1.0 - bgEdge(sy + 0.068)));
     col = mix(jCol, sCol, isS);
 
@@ -606,7 +605,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v6";
+    m.customProgramCacheKey = () => "bagus-jersey-v7";
     return m;
   }, [kit, dryfit, uniforms]);
 
@@ -1036,7 +1035,7 @@ export default function App() {
   const mouse = useRef([0, 0]);
   const isLight = mode === "tech" || mode === "order";
 
-  // Dukung deep-link dari bio/postingan Instagram, mis. ?kode=BGS.002
+  // Dukung deep-link dari bio/postingan Instagram, mis. ?kode=BGS.003
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("kode");
     if (!q) return;
