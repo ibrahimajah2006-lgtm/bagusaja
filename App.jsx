@@ -15,10 +15,11 @@ const LONG_EXTRA = 20000;
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const DEFAULT_PLAYER = { name: "PRATAMA", no: "10" };
 const SERIES = [
-  { id: 1, name: "Royal Azure", edition: "Signature Home", base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
-  { id: 2, name: "Obsidian Slate", edition: "Pro Kit", base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 150000 },
-  { id: 3, name: "Arctic Ice", edition: "Clean White Kit", base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 150000 },
-  { id: 4, name: "Electric Sky", edition: "Training Series", base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
+  { id: 1, name: "Terraflow", edition: "BGS.001", pattern: 1, base: "#F6F4EA", panel: "#364B1B", trim: "#ABA88F", ink: "#273812", price: 150000 },
+  { id: 2, name: "Royal Azure", edition: "Signature Home", pattern: 0, base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
+  { id: 3, name: "Obsidian Slate", edition: "Pro Kit", pattern: 0, base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 150000 },
+  { id: 4, name: "Arctic Ice", edition: "Clean White Kit", pattern: 0, base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 150000 },
+  { id: 5, name: "Electric Sky", edition: "Training Series", pattern: 0, base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
 ];
 const label = (s) => `Series 0${s.id} — ${s.name} (${s.edition})`;
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
@@ -248,9 +249,9 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
     g.fillStyle = color;
     g.fillText(t, W / 2, y, maxW);
   };
-  put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860);
-  put(no, 950, 640, s.ink, SPORT_DISPLAY, 900, 14);
-  put("BAGUS", 1894, 78, s.trim, BRAND_FONT, 520);
+  put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860, s.pattern === 1 ? 16 : 0);
+  put(no, 950, 640, s.ink, SPORT_DISPLAY, 900, s.pattern === 1 ? 26 : 14);
+  put("BAGUS", 1894, 78, s.pattern === 1 ? s.panel : s.trim, BRAND_FONT, 520, s.pattern === 1 ? 10 : 0);
   put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
 }
 
@@ -302,14 +303,20 @@ function drawFrontPrint(canvas, s) {
     });
     g.textAlign = "left";
     g.fillStyle = s.ink;
+    if (s.pattern === 1) {
+      g.lineWidth = 14;
+      g.strokeStyle = s.base;
+      g.strokeText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
+    }
     g.fillText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
   }
 }
 
-/* Patch shader MeshStandardMaterial: (1) warna per area (badan / lengan / list) dari seri terpilih, bayangan kain dari tekstur model tetap dipakai,
-   (2) proyeksi nama & nomor di punggung. Tekstur bawaan model berupa abu-abu polos, jadi pewarnaan ditentukan dari posisi di jersey. */
+/* Patch shader MeshStandardMaterial: (1) warna per area (badan / lengan / list) & motif per seri dari SERIES,
+   bayangan kain dari tekstur model tetap dipakai, (2) proyeksi logo/sponsor di dada dan nama & nomor di punggung. */
 const FRAG_HEAD = `
 uniform vec3 uTo[3];
+uniform float uPattern;
 uniform sampler2D uDecal;
 uniform vec4 uRect;
 uniform sampler2D uFDecal;
@@ -333,29 +340,72 @@ const FRAG_BODY = `
   vec3 pj = vec3((vOPos.x - uKit.x) / kh, (vOPos.y - uKit.y) / kh, vOPos.z / kh);
   float ax = abs(pj.x);
   float py = pj.y;
-
-  // jersey: lengan = warna panel, list di sambungan lengan, ujung lengan, kerah, kelim = warna trim
-  float dsl = ax - 0.277;
-  float sleeve = bgEdge(dsl) * bgEdge(py - 0.40);
-  float pipe = (1.0 - bgEdge(abs(dsl) - 0.011)) * bgEdge(py - 0.40);
-  float cuff = sleeve * bgEdge(length(vec2(ax - 0.277, py - 0.89)) - 0.335);
-  float hem = bgEdge(0.060 - py);
-  float vb = 0.855 + 0.057 * (1.0 - smoothstep(0.04, 0.11, pj.z)); // kerah depan lebih rendah dari kerah belakang
-  float collar = bgEdge(py - vb) * bgEdge(0.135 - ax);
-  float jPanel = sleeve;
-  float jTrim = max(max(pipe, cuff), max(hem, collar));
-
-  // celana (hanya ada kalau SHOW_SHORTS = true): ban pinggang = panel, kelim bawah = trim
   float sy = (vOPos.y - uShorts.x) / kh;
   float hs = (uShorts.x - uShorts.y) / kh;
-  float sPanel = bgEdge(sy + 0.075);
-  float sTrim = max(1.0 - bgEdge(abs(sy + 0.075) - 0.008), bgEdge((-hs + 0.045) - sy));
   float isS = 1.0 - bgEdge(vOPos.y - uKit.w);
 
-  float panel = mix(jPanel, sPanel, isS);
-  float trim = mix(jTrim, sTrim, isS);
-  vec3 col = mix(uTo[0], uTo[1], panel);
-  col = mix(col, uTo[2], trim);
+  vec3 col = uTo[0];
+  if (uPattern > 0.5) {
+    // ===== SERIES 01: TERRAFLOW (BGS.001) =====
+    // 1) Potongan raglan melengkung dari ketiak ke kerah + panel pinggang samping
+    float armDist = length(vec2(ax - 0.277, py - 0.89));
+    float raglanX = 0.245 - 0.145 * smoothstep(0.56, 0.94, py);
+    float sideCurve = 0.218 + 0.036 * pow(clamp(py / 0.56, 0.0, 1.0), 1.4);
+    float seamX = mix(sideCurve, raglanX, smoothstep(0.53, 0.59, py));
+    float sideOrSleeve = bgEdge(ax - seamX);
+    float pipeMask = (1.0 - bgEdge(abs(ax - seamX) - 0.011)) * (1.0 - bgEdge(armDist - 0.19));
+
+    // 2) Dua garis ban krem paralel di kedua lengan
+    float armBand = (1.0 - bgEdge(abs(armDist - 0.235) - 0.015)) + (1.0 - bgEdge(abs(armDist - 0.285) - 0.015));
+    float sleeveStripe = sideOrSleeve * bgEdge(py - 0.55) * clamp(armBand, 0.0, 1.0);
+
+    // 3) Kerah V-neck zaitun gelap dengan list dalam krem
+    float frontV = smoothstep(0.03, 0.10, pj.z);
+    float neckY = mix(0.918, 0.805 + 0.72 * ax, frontV);
+    float collarOuter = bgEdge(py - neckY) * bgEdge(0.132 - ax);
+    float collarInner = bgEdge(py - (neckY + 0.020)) * bgEdge(0.112 - ax);
+
+    // 4) Pola gelombang organik Terraflow di badan depan & belakang
+    float flowWave = sin(pj.x * 16.5 - py * 11.5 + 1.05 * sin(py * 9.2 + pj.x * 3.5) + 0.45 * cos(pj.x * 13.0 - py * 5.0));
+    float waveWidth = 0.30 + 0.22 * sin(py * 7.8 + pj.x * 8.4 + 0.8);
+    float waveMask = bgEdge(flowWave - (1.0 - waveWidth));
+
+    // Susun warna jersey Terraflow: uTo[0]=cream, uTo[1]=olive, uTo[2]=sage wave
+    vec3 jCol = mix(uTo[0], uTo[2], waveMask);
+    jCol = mix(jCol, uTo[1], sideOrSleeve);
+    jCol = mix(jCol, uTo[0], max(pipeMask, sleeveStripe));
+    jCol = mix(jCol, uTo[0], collarOuter);
+    jCol = mix(jCol, uTo[1], collarInner);
+
+    // Celana Terraflow (jika SHOW_SHORTS = true): dasar olive + dua garis melengkung krem di sisi luar paha
+    float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
+    float sStripeX = 0.235 - 0.045 * pow(legT, 1.25);
+    float sStripe1 = 1.0 - bgEdge(abs(ax - sStripeX) - 0.013);
+    float sStripe2 = 1.0 - bgEdge(abs(ax - (sStripeX - 0.030)) - 0.008);
+    float sCollar = bgEdge(sy + 0.068);
+    vec3 sCol = mix(uTo[1], uTo[0], clamp(max(sStripe1, sStripe2), 0.0, 1.0) * (1.0 - sCollar));
+
+    col = mix(jCol, sCol, isS);
+  } else {
+    // ===== SERIES STANDAR (LENGAN RAGLAN/SET-IN + LIST) =====
+    float dsl = ax - 0.277;
+    float sleeve = bgEdge(dsl) * bgEdge(py - 0.40);
+    float pipe = (1.0 - bgEdge(abs(dsl) - 0.011)) * bgEdge(py - 0.40);
+    float cuff = sleeve * bgEdge(length(vec2(ax - 0.277, py - 0.89)) - 0.335);
+    float hem = bgEdge(0.060 - py);
+    float vb = 0.855 + 0.057 * (1.0 - smoothstep(0.04, 0.11, pj.z));
+    float collar = bgEdge(py - vb) * bgEdge(0.135 - ax);
+    float jPanel = sleeve;
+    float jTrim = max(max(pipe, cuff), max(hem, collar));
+
+    float sPanel = bgEdge(sy + 0.075);
+    float sTrim = max(1.0 - bgEdge(abs(sy + 0.075) - 0.008), bgEdge((-hs + 0.045) - sy));
+
+    float panel = mix(jPanel, sPanel, isS);
+    float trim = mix(jTrim, sTrim, isS);
+    col = mix(uTo[0], uTo[1], panel);
+    col = mix(col, uTo[2], trim);
+  }
   diffuseColor.rgb = bgToL(clamp(col, 0.0, 1.0)) * shade;
 
   // nama & nomor di punggung (-Z), hanya di permukaan luar
@@ -415,6 +465,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
   }, []);
   const uniforms = useMemo(() => ({
     uTo: { value: target.map((v) => v.clone()) },
+    uPattern: { value: series.pattern || 0 },
     uDecal: { value: decal },
     uRect: { value: kit.printRect },
     uFDecal: { value: decalF },
@@ -433,7 +484,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v3";
+    m.customProgramCacheKey = () => "bagus-jersey-v4";
     return m;
   }, [kit, dryfit, uniforms]);
 
@@ -444,7 +495,10 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
   useEffect(() => () => kit.geometry.dispose(), [kit]);
   useEffect(() => { drawBackPrint(decal.image, series, player); decal.needsUpdate = true; }, [decal, series, player, fontsReady]);
   useEffect(() => { drawFrontPrint(decalF.image, series); decalF.needsUpdate = true; }, [decalF, series, fontsReady]);
-  useEffect(() => { spin.current = -Math.PI * 2; }, [series]); // putaran 360° saat ganti desain
+  useEffect(() => {
+    spin.current = -Math.PI * 2;
+    uniforms.uPattern.value = series.pattern || 0;
+  }, [series, uniforms]); // putaran 360° & ganti pola saat ganti desain
 
   useFrame((_, dt) => {
     const d = Math.min(dt, 0.05);
