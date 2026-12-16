@@ -347,43 +347,51 @@ const FRAG_BODY = `
   vec3 col = uTo[0];
   if (uPattern > 0.5) {
     // ===== SERIES 01: TERRAFLOW (BGS.001) =====
-    // 1) Potongan raglan melengkung dari ketiak ke kerah + panel pinggang samping
-    float armDist = length(vec2(ax - 0.277, py - 0.89));
-    float raglanX = 0.245 - 0.145 * smoothstep(0.56, 0.94, py);
-    float sideCurve = 0.218 + 0.036 * pow(clamp(py / 0.56, 0.0, 1.0), 1.4);
-    float seamX = mix(sideCurve, raglanX, smoothstep(0.53, 0.59, py));
+    // 1) Panel samping pinggang melengkung dari kelim bawah ke ketiak, lalu menyambung jadi jahitan raglan ke kerah
+    float tWaist = clamp(py / 0.54, 0.0, 1.0);
+    float sideCurve = 0.175 + 0.060 * pow(tWaist, 1.45);
+    float tRaglan = clamp((py - 0.54) / 0.38, 0.0, 1.0);
+    float raglanCurve = 0.235 - 0.125 * pow(tRaglan, 0.85);
+    float seamX = mix(sideCurve, raglanCurve, step(0.54, py));
+
+    // Panel samping pinggang & lengan raglan (olive gelap)
     float sideOrSleeve = bgEdge(ax - seamX);
-    float pipeMask = (1.0 - bgEdge(abs(ax - seamX) - 0.011)) * (1.0 - bgEdge(armDist - 0.19));
+
+    // Strip krem vertikal di pinggang samping yang menyambung ke piping raglan bahu
+    float stripeW = mix(0.025, 0.013, smoothstep(0.0, 0.65, py));
+    float waistRaglanStripe = bgEdge(ax - (seamX - stripeW)) * (1.0 - sideOrSleeve);
 
     // 2) Dua garis ban krem paralel di kedua lengan
-    float armBand = (1.0 - bgEdge(abs(armDist - 0.235) - 0.015)) + (1.0 - bgEdge(abs(armDist - 0.285) - 0.015));
-    float sleeveStripe = sideOrSleeve * bgEdge(py - 0.55) * clamp(armBand, 0.0, 1.0);
+    float armR = length(vec2(ax - 0.26, py - 0.86));
+    float armBands = max(1.0 - bgEdge(abs(armR - 0.215) - 0.011), 1.0 - bgEdge(abs(armR - 0.262) - 0.011));
+    float sleeveMask = bgEdge(ax - max(seamX, 0.255)) * bgEdge(py - 0.44);
+    float sleeveStripe = sleeveMask * armBands;
 
-    // 3) Kerah V-neck zaitun gelap dengan list dalam krem
-    float frontV = smoothstep(0.03, 0.10, pj.z);
-    float neckY = mix(0.918, 0.805 + 0.72 * ax, frontV);
-    float collarOuter = bgEdge(py - neckY) * bgEdge(0.132 - ax);
-    float collarInner = bgEdge(py - (neckY + 0.020)) * bgEdge(0.112 - ax);
+    // 3) Kerah V-neck olive gelap dengan list dalam krem
+    float frontV = smoothstep(0.02, 0.09, pj.z);
+    float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
+    float collarOlive = bgEdge(py - neckY) * bgEdge(0.132 - ax);
+    float collarCream = bgEdge(py - (neckY + 0.025)) * bgEdge(0.106 - ax);
 
-    // 4) Pola gelombang organik Terraflow di badan depan & belakang
+    // 4) Motif gelombang organik Terraflow di badan depan & belakang
     float flowWave = sin(pj.x * 16.5 - py * 11.5 + 1.05 * sin(py * 9.2 + pj.x * 3.5) + 0.45 * cos(pj.x * 13.0 - py * 5.0));
     float waveWidth = 0.30 + 0.22 * sin(py * 7.8 + pj.x * 8.4 + 0.8);
     float waveMask = bgEdge(flowWave - (1.0 - waveWidth));
 
-    // Susun warna jersey Terraflow: uTo[0]=cream, uTo[1]=olive, uTo[2]=sage wave
+    // Susun warna jersey Terraflow: uTo[0]=krem, uTo[1]=olive gelap, uTo[2]=gelombang sage
     vec3 jCol = mix(uTo[0], uTo[2], waveMask);
     jCol = mix(jCol, uTo[1], sideOrSleeve);
-    jCol = mix(jCol, uTo[0], max(pipeMask, sleeveStripe));
-    jCol = mix(jCol, uTo[0], collarOuter);
-    jCol = mix(jCol, uTo[1], collarInner);
+    jCol = mix(jCol, uTo[0], max(waistRaglanStripe, sleeveStripe));
+    jCol = mix(jCol, uTo[1], collarOlive);
+    jCol = mix(jCol, uTo[0], collarCream);
 
     // Celana Terraflow (jika SHOW_SHORTS = true): dasar olive + dua garis melengkung krem di sisi luar paha
     float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
-    float sStripeX = 0.235 - 0.045 * pow(legT, 1.25);
+    float sStripeX = 0.225 - 0.045 * pow(legT, 1.25);
     float sStripe1 = 1.0 - bgEdge(abs(ax - sStripeX) - 0.013);
     float sStripe2 = 1.0 - bgEdge(abs(ax - (sStripeX - 0.030)) - 0.008);
-    float sCollar = bgEdge(sy + 0.068);
-    vec3 sCol = mix(uTo[1], uTo[0], clamp(max(sStripe1, sStripe2), 0.0, 1.0) * (1.0 - sCollar));
+    float sBand = bgEdge(sy + 0.068);
+    vec3 sCol = mix(uTo[1], uTo[0], clamp(max(sStripe1, sStripe2), 0.0, 1.0) * (1.0 - sBand));
 
     col = mix(jCol, sCol, isS);
   } else {
@@ -484,7 +492,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v4";
+    m.customProgramCacheKey = () => "bagus-jersey-v5";
     return m;
   }, [kit, dryfit, uniforms]);
 
