@@ -3,7 +3,7 @@ import { motion, AnimatePresence, MotionConfig, animate, useScroll, useTransform
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { Layers, Hash, Sparkles, Scissors, Send, Plus, Trash2, Eye, RotateCcw, Check, Download, ChevronRight } from "lucide-react";
+import { Layers, Hash, Sparkles, Scissors, Send, Plus, Trash2, Eye, RotateCcw, Check, Download, ChevronRight, Search, X } from "lucide-react";
 
 /* ==================== PENGATURAN HARGA & KONTAK ==================== */
 const WA_NUMBER = "6285831896537";
@@ -14,14 +14,17 @@ const XXL_EXTRA = 15000;
 const LONG_EXTRA = 20000;
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 const DEFAULT_PLAYER = { name: "PRATAMA", no: "10" };
+
+// Tandai `bestSeller: true` pada maksimal 4 seri utama yang tampil default.
+// Seri tambahan berikutnya cukup ditambahkan ke array ini (`bestSeller: false`), nanti muncul lewat kolom pencarian kode/nama.
 const SERIES = [
-  { id: 1, name: "Terraflow", edition: "BGS.001", pattern: 1, base: "#F6F4EA", panel: "#364B1B", trim: "#ABA88F", ink: "#273812", price: 150000 },
-  { id: 2, name: "Royal Azure", edition: "Signature Home", pattern: 0, base: "#1746A2", panel: "#38BDF8", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
-  { id: 3, name: "Obsidian Slate", edition: "Pro Kit", pattern: 0, base: "#111318", panel: "#93B1C6", trim: "#DFDFC8", ink: "#DFDFC8", price: 150000 },
-  { id: 4, name: "Arctic Ice", edition: "Clean White Kit", pattern: 0, base: "#F8FAFC", panel: "#1746A2", trim: "#38BDF8", ink: "#0F172A", price: 150000 },
-  { id: 5, name: "Electric Sky", edition: "Training Series", pattern: 0, base: "#0284C7", panel: "#0F172A", trim: "#FACC15", ink: "#FFFFFF", price: 150000 },
+  { id: 1, code: "BGS.001", name: "Terraflow", bestSeller: true, pattern: 1, base: "#F6F4EA", panel: "#364B1B", trim: "#ABA88F", ink: "#273812", price: 150000 },
+  { id: 2, code: "BGS.002", name: "Slate Mist", bestSeller: true, pattern: 2, base: "#F8FAFC", panel: "#111318", trim: "#CBD5E1", ink: "#111318", price: 150000 },
+  { id: 3, code: "BGS.003", name: "Royal Stripe", bestSeller: true, pattern: 3, base: "#10233F", panel: "#0A0D12", trim: "#DC2626", ink: "#FFFFFF", price: 150000 },
+  { id: 4, code: "BGS.004", name: "Blush Surge", bestSeller: true, pattern: 4, base: "#F472B6", panel: "#FBCFE8", trim: "#111318", ink: "#111318", price: 150000 },
 ];
-const label = (s) => `Series 0${s.id} — ${s.name} (${s.edition})`;
+const BEST_SELLERS = SERIES.filter((s) => s.bestSeller).slice(0, 4);
+const label = (s) => `${s.code} — ${s.name}`;
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 
 /* ==================== PENGATURAN MODEL 3D ==================== */
@@ -242,17 +245,18 @@ function drawBackPrint(canvas, s, player = DEFAULT_PLAYER) {
   g.lineJoin = "round";
   const name = (player?.name || "").trim() || DEFAULT_PLAYER.name;
   const no = (player?.no || "").trim() || DEFAULT_PLAYER.no;
+  const strokeCol = s.pattern === 3 ? s.panel : s.base;
   const put = (t, cy, size, color, font, maxW, stroke = 0) => {
     g.font = `900 ${size}px ${font}`;
     const y = cy + size * 0.36; // pusat visual huruf kapital
-    if (stroke) { g.lineWidth = stroke; g.strokeStyle = s.base; g.strokeText(t, W / 2, y, maxW); }
+    if (stroke) { g.lineWidth = stroke; g.strokeStyle = strokeCol; g.strokeText(t, W / 2, y, maxW); }
     g.fillStyle = color;
     g.fillText(t, W / 2, y, maxW);
   };
-  put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860, s.pattern === 1 ? 16 : 0);
-  put(no, 950, 640, s.ink, SPORT_DISPLAY, 900, s.pattern === 1 ? 26 : 14);
-  put("BAGUS", 1894, 78, s.pattern === 1 ? s.panel : s.trim, BRAND_FONT, 520, s.pattern === 1 ? 10 : 0);
-  put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420);
+  put(name, 205, name.length > 10 ? 100 : 130, s.ink, SPORT_DISPLAY, 860, s.pattern > 0 ? 18 : 0);
+  put(no, 950, 640, s.ink, SPORT_DISPLAY, 900, s.pattern > 0 ? 28 : 14);
+  put("BAGUS", 1894, 78, s.pattern > 0 ? s.ink : s.trim, BRAND_FONT, 520, s.pattern > 0 ? 12 : 0);
+  put(IG.toUpperCase(), 1962, 34, s.ink, SPORT_DISPLAY, 420, s.pattern > 0 ? 6 : 0);
 }
 
 // Logo BAGUS (hasil trace dari gambar logo, ditanam sebagai path vektor supaya tidak butuh file tambahan)
@@ -277,11 +281,17 @@ function drawFrontPrint(canvas, s) {
   g.clearRect(0, 0, W, canvas.height);
   g.textBaseline = "alphabetic";
   g.lineJoin = "round";
+  const strokeCol = s.pattern === 3 ? s.panel : s.base;
   if (BAGUS_LOGO_PATH) {
     const h = 235, k = h / BAGUS_LOGO.h, w = BAGUS_LOGO.w * k;
     g.save();
     g.translate(748 - w / 2, 225 - h / 2);
     g.scale(k, k);
+    if (s.pattern > 0) {
+      g.lineWidth = 65;
+      g.strokeStyle = strokeCol;
+      g.stroke(BAGUS_LOGO_PATH);
+    }
     g.fillStyle = s.ink;
     g.fill(BAGUS_LOGO_PATH);
     g.restore();
@@ -303,16 +313,16 @@ function drawFrontPrint(canvas, s) {
     });
     g.textAlign = "left";
     g.fillStyle = s.ink;
-    if (s.pattern === 1) {
-      g.lineWidth = 14;
-      g.strokeStyle = s.base;
+    if (s.pattern > 0) {
+      g.lineWidth = 16;
+      g.strokeStyle = strokeCol;
       g.strokeText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
     }
     g.fillText(SPONSOR_NAME, x0 + r * 2 + gap, cy + size * 0.34, 700);
   }
 }
 
-/* Patch shader MeshStandardMaterial: (1) warna per area (badan / lengan / list) & motif per seri dari SERIES,
+/* Patch shader MeshStandardMaterial: (1) warna & pola per seri dari SERIES (BGS.001 s/d BGS.004),
    bayangan kain dari tekstur model tetap dipakai, (2) proyeksi logo/sponsor di dada dan nama & nomor di punggung. */
 const FRAG_HEAD = `
 uniform vec3 uTo[3];
@@ -327,6 +337,14 @@ varying vec3 vOPos;
 varying vec3 vONrm;
 vec3 bgToL(vec3 c){ return mix(c / 12.92, pow((max(c, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float bgEdge(float d){ float w = fwidth(d) + 0.0015; return smoothstep(-w, w, d); }
+float bgShard(vec2 p, float scale, float ang, float thresh){
+  float c = cos(ang), s = sin(ang);
+  vec2 r = vec2(p.x * c - p.y * s, p.x * s + p.y * c) * scale;
+  float z1 = abs(fract(r.y * 0.42 + 0.25) - 0.5) * 2.0;
+  float z2 = abs(fract(r.y * 0.95 - 0.15) - 0.5) * 2.0;
+  float band = abs(fract(r.x + 1.45 * z1 + 0.55 * z2) - 0.5) * 2.0;
+  return bgEdge(band - thresh);
+}
 `;
 const FRAG_BODY = `
 {
@@ -344,56 +362,152 @@ const FRAG_BODY = `
   float hs = (uShorts.x - uShorts.y) / kh;
   float isS = 1.0 - bgEdge(vOPos.y - uKit.w);
 
+  // kurva anatomi umum (panel samping pinggang & jahitan bahu raglan)
+  float tWaist = clamp(py / 0.54, 0.0, 1.0);
+  float sideCurve = 0.175 + 0.060 * pow(tWaist, 1.45);
+  float tRaglan = clamp((py - 0.54) / 0.38, 0.0, 1.0);
+  float raglanCurve = 0.235 - 0.125 * pow(tRaglan, 0.85);
+  float seamX = mix(sideCurve, raglanCurve, step(0.54, py));
+  float armR = length(vec2(ax - 0.26, py - 0.86));
+  float frontV = smoothstep(0.02, 0.09, pj.z);
+
   vec3 col = uTo[0];
-  if (uPattern > 0.5) {
-    // ===== SERIES 01: TERRAFLOW (BGS.001) =====
-    // 1) Panel samping pinggang melengkung dari kelim bawah ke ketiak, lalu menyambung jadi jahitan raglan ke kerah
-    float tWaist = clamp(py / 0.54, 0.0, 1.0);
-    float sideCurve = 0.175 + 0.060 * pow(tWaist, 1.45);
-    float tRaglan = clamp((py - 0.54) / 0.38, 0.0, 1.0);
-    float raglanCurve = 0.235 - 0.125 * pow(tRaglan, 0.85);
-    float seamX = mix(sideCurve, raglanCurve, step(0.54, py));
-
-    // Panel samping pinggang & lengan raglan (olive gelap)
+  if (abs(uPattern - 1.0) < 0.25) {
+    // ===== BGS.001: TERRAFLOW =====
     float sideOrSleeve = bgEdge(ax - seamX);
-
-    // Strip krem vertikal di pinggang samping yang menyambung ke piping raglan bahu
     float stripeW = mix(0.025, 0.013, smoothstep(0.0, 0.65, py));
     float waistRaglanStripe = bgEdge(ax - (seamX - stripeW)) * (1.0 - sideOrSleeve);
-
-    // 2) Dua garis ban krem paralel di kedua lengan
-    float armR = length(vec2(ax - 0.26, py - 0.86));
     float armBands = max(1.0 - bgEdge(abs(armR - 0.215) - 0.011), 1.0 - bgEdge(abs(armR - 0.262) - 0.011));
-    float sleeveMask = bgEdge(ax - max(seamX, 0.255)) * bgEdge(py - 0.44);
-    float sleeveStripe = sleeveMask * armBands;
-
-    // 3) Kerah V-neck olive gelap dengan list dalam krem
-    float frontV = smoothstep(0.02, 0.09, pj.z);
+    float sleeveStripe = bgEdge(ax - max(seamX, 0.255)) * bgEdge(py - 0.44) * armBands;
     float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
     float collarOlive = bgEdge(py - neckY) * bgEdge(0.132 - ax);
     float collarCream = bgEdge(py - (neckY + 0.025)) * bgEdge(0.106 - ax);
 
-    // 4) Motif gelombang organik Terraflow di badan depan & belakang
     float flowWave = sin(pj.x * 16.5 - py * 11.5 + 1.05 * sin(py * 9.2 + pj.x * 3.5) + 0.45 * cos(pj.x * 13.0 - py * 5.0));
     float waveWidth = 0.30 + 0.22 * sin(py * 7.8 + pj.x * 8.4 + 0.8);
     float waveMask = bgEdge(flowWave - (1.0 - waveWidth));
 
-    // Susun warna jersey Terraflow: uTo[0]=krem, uTo[1]=olive gelap, uTo[2]=gelombang sage
     vec3 jCol = mix(uTo[0], uTo[2], waveMask);
     jCol = mix(jCol, uTo[1], sideOrSleeve);
     jCol = mix(jCol, uTo[0], max(waistRaglanStripe, sleeveStripe));
     jCol = mix(jCol, uTo[1], collarOlive);
     jCol = mix(jCol, uTo[0], collarCream);
 
-    // Celana Terraflow (jika SHOW_SHORTS = true): dasar olive + dua garis melengkung krem di sisi luar paha
     float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
     float sStripeX = 0.225 - 0.045 * pow(legT, 1.25);
     float sStripe1 = 1.0 - bgEdge(abs(ax - sStripeX) - 0.013);
     float sStripe2 = 1.0 - bgEdge(abs(ax - (sStripeX - 0.030)) - 0.008);
     float sBand = bgEdge(sy + 0.068);
     vec3 sCol = mix(uTo[1], uTo[0], clamp(max(sStripe1, sStripe2), 0.0, 1.0) * (1.0 - sBand));
-
     col = mix(jCol, sCol, isS);
+
+  } else if (abs(uPattern - 2.0) < 0.25) {
+    // ===== BGS.002: SLATE MIST =====
+    // uTo[0]=putih (#F8FAFC), uTo[1]=hitam (#111318), uTo[2]=abu-abu muda (#CBD5E1)
+    float mist = bgShard(vec2(pj.x, py), 4.6, 0.62, 0.58);
+    vec3 jCol = mix(uTo[0], uTo[2], mist);
+
+    // Panel samping pinggang: hitam di sisi luar + list abu-abu melengkung di sisi dalam
+    float waistBlk = (1.0 - bgEdge(py - 0.54)) * bgEdge(ax - sideCurve);
+    float waistGray = (1.0 - bgEdge(py - 0.56)) * bgEdge(ax - (sideCurve - 0.026)) * (1.0 - waistBlk);
+    jCol = mix(jCol, uTo[2], waistGray);
+    jCol = mix(jCol, uTo[1], waistBlk);
+
+    // Bahu raglan atas hitam + manset lengan hitam
+    float shoulderBlk = bgEdge(py - 0.54) * bgEdge(ax - raglanCurve) * (1.0 - bgEdge(armR - 0.195));
+    float cuffBlk = bgEdge(ax - 0.27) * bgEdge(py - 0.44) * bgEdge(armR - 0.305);
+    jCol = mix(jCol, uTo[1], max(shoulderBlk, cuffBlk));
+
+    // Kerah V-neck hitam dengan list dalam putih
+    float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
+    float collarBlk = bgEdge(py - neckY) * bgEdge(0.132 - ax);
+    float collarWht = bgEdge(py - (neckY + 0.025)) * bgEdge(0.106 - ax);
+    jCol = mix(jCol, uTo[1], collarBlk);
+    jCol = mix(jCol, uTo[0], collarWht);
+
+    // Celana Slate Mist
+    float sMist = bgShard(vec2(pj.x, sy), 4.6, 0.62, 0.58);
+    vec3 sCol = mix(uTo[0], uTo[2], sMist);
+    float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
+    float sStripeX = 0.215 - 0.040 * pow(legT, 1.2);
+    float sBlk = (1.0 - bgEdge(abs(ax - sStripeX) - 0.016));
+    float sGray = bgEdge(ax - (sStripeX + 0.016));
+    sCol = mix(sCol, uTo[2], sGray);
+    sCol = mix(sCol, uTo[1], max(sBlk, bgEdge(sy + 0.068)));
+    col = mix(jCol, sCol, isS);
+
+  } else if (abs(uPattern - 3.0) < 0.25) {
+    // ===== BGS.003: ROYAL STRIPE =====
+    // uTo[0]=midnight navy (#10233F), uTo[1]=hitam (#0A0D12), uTo[2]=merah (#DC2626)
+    float s1 = bgEdge(ax - 0.052);
+    float s2 = bgEdge(ax - 0.138);
+    vec3 stripeCol = mix(uTo[0], uTo[1], s1 * (1.0 - s2));
+    float pin = max(1.0 - bgEdge(abs(ax - 0.052) - 0.0055), 1.0 - bgEdge(abs(ax - 0.138) - 0.0055));
+    vec3 jCol = mix(stripeCol, uTo[2], pin);
+
+    // Bahu raglan atas navy + lengan bawah hitam dengan strip merah & ujung navy
+    float inArm = bgEdge(ax - seamX);
+    float upperRaglan = bgEdge(py - 0.54) * inArm * (1.0 - bgEdge(armR - 0.195));
+    float lowerSleeve = bgEdge(py - 0.44) * bgEdge(ax - 0.26) * bgEdge(armR - 0.195);
+    float sleeveRed = lowerSleeve * (1.0 - bgEdge(abs(armR - 0.285) - 0.013));
+    float sleeveCuff = lowerSleeve * bgEdge(armR - 0.312);
+    jCol = mix(jCol, uTo[0], upperRaglan);
+    jCol = mix(jCol, uTo[1], lowerSleeve);
+    jCol = mix(jCol, uTo[2], sleeveRed);
+    jCol = mix(jCol, uTo[0], sleeveCuff);
+
+    // Panel samping pinggang merah melengkung
+    float waistRed = (1.0 - bgEdge(py - 0.54)) * bgEdge(ax - sideCurve);
+    jCol = mix(jCol, uTo[2], waistRed);
+
+    // Kerah V-polo navy dengan list merah
+    float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
+    float collarNavy = bgEdge(py - neckY) * bgEdge(0.135 - ax);
+    float collarRed = (1.0 - bgEdge(abs(py - (neckY + 0.014)) - 0.007)) * bgEdge(0.135 - ax);
+    jCol = mix(jCol, uTo[0], collarNavy);
+    jCol = mix(jCol, uTo[2], collarRed);
+
+    // Celana Royal Stripe: navy + garis samping hitam & pinstripe merah
+    float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
+    float sEdgeX = 0.215 - 0.040 * pow(legT, 1.2);
+    float sSideBlk = bgEdge(ax - sEdgeX);
+    float sSideRed = 1.0 - bgEdge(abs(ax - sEdgeX) - 0.006);
+    vec3 sCol = mix(uTo[0], uTo[1], sSideBlk);
+    sCol = mix(sCol, uTo[2], sSideRed * (1.0 - bgEdge(sy + 0.068)));
+    col = mix(jCol, sCol, isS);
+
+  } else if (abs(uPattern - 4.0) < 0.25) {
+    // ===== BGS.004: BLUSH SURGE =====
+    // uTo[0]=vibrant pink (#F472B6), uTo[1]=soft blush (#FBCFE8), uTo[2]=hitam (#111318)
+    float surge = bgShard(vec2(pj.x, py), 3.7, -0.52, 0.50);
+    vec3 jCol = mix(uTo[0], uTo[1], surge);
+
+    // Piping hitam tipis pada jahitan pinggang samping & lengkung raglan
+    float seamPipe = (1.0 - bgEdge(abs(ax - seamX) - 0.0075)) * (1.0 - bgEdge(py - 0.91));
+    // Manset hitam dengan ujung pink tipis
+    float cuffBlk = bgEdge(ax - 0.27) * bgEdge(py - 0.44) * bgEdge(armR - 0.295) * (1.0 - bgEdge(armR - 0.328));
+    jCol = mix(jCol, uTo[2], max(seamPipe, cuffBlk));
+
+    // Kerah V-neck rose gelap dengan list luar hitam
+    float neckY = mix(0.915, 0.785 + 0.82 * ax, frontV);
+    vec3 deepRose = uTo[0] * 0.72;
+    float collarOuter = bgEdge(py - neckY) * bgEdge(0.132 - ax);
+    float collarInner = bgEdge(py - (neckY + 0.020)) * bgEdge(0.114 - ax);
+    jCol = mix(jCol, uTo[2], collarOuter);
+    jCol = mix(jCol, deepRose, collarInner);
+
+    // Celana Blush Surge
+    float sSurge = bgShard(vec2(pj.x, sy), 3.7, -0.52, 0.50);
+    vec3 sCol = mix(uTo[0], uTo[1], sSurge);
+    float legT = clamp(-sy / max(hs, 0.01), 0.0, 1.0);
+    float sEdgeX = 0.210 - 0.040 * pow(legT, 1.2);
+    float sOuterGray = bgEdge(ax - sEdgeX);
+    float sPipeBlk = 1.0 - bgEdge(abs(ax - sEdgeX) - 0.0075);
+    sCol = mix(sCol, vec3(0.90), sOuterGray);
+    sCol = mix(sCol, uTo[2], sPipeBlk);
+    sCol = mix(sCol, deepRose, bgEdge(sy + 0.068));
+    col = mix(jCol, sCol, isS);
+
   } else {
     // ===== SERIES STANDAR (LENGAN RAGLAN/SET-IN + LIST) =====
     float dsl = ax - 0.277;
@@ -492,7 +606,7 @@ function Jersey({ series, fontsReady, previewPlayer, onLoaded }) {
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAG_BODY}`);
     };
-    m.customProgramCacheKey = () => "bagus-jersey-v5";
+    m.customProgramCacheKey = () => "bagus-jersey-v6";
     return m;
   }, [kit, dryfit, uniforms]);
 
@@ -908,6 +1022,7 @@ function Roster({ active, previewPlayer, onPreview, onJumpToBack }) {
 /* ==================== APP ==================== */
 export default function App() {
   const [active, setActive] = useState(SERIES[0]);
+  const [query, setQuery] = useState("");
   const [previewPlayer, setPreviewPlayer] = useState(DEFAULT_PLAYER);
   const [fontsReady, setFontsReady] = useState(false);
   const [modelReady, setModelReady] = useState(false);
@@ -920,6 +1035,28 @@ export default function App() {
   const goal = useRef(0);
   const mouse = useRef([0, 0]);
   const isLight = mode === "tech" || mode === "order";
+
+  // Dukung deep-link dari bio/postingan Instagram, mis. ?kode=BGS.002
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("kode");
+    if (!q) return;
+    const norm = q.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const found = SERIES.find((s) => s.code.toLowerCase().replace(/[^a-z0-9]/g, "") === norm || s.name.toLowerCase().replace(/[^a-z0-9]/g, "") === norm);
+    if (found) setActive(found);
+  }, []);
+
+  const visibleSeries = useMemo(() => {
+    const raw = query.trim().toLowerCase();
+    if (!raw) return BEST_SELLERS;
+    const compact = raw.replace(/[^a-z0-9]/g, "");
+    return SERIES.filter((s) => {
+      const codeLow = s.code.toLowerCase();
+      const nameLow = s.name.toLowerCase();
+      const codeCompact = codeLow.replace(/[^a-z0-9]/g, "");
+      const nameCompact = nameLow.replace(/[^a-z0-9]/g, "");
+      return codeLow.includes(raw) || nameLow.includes(raw) || (compact && (codeCompact.includes(compact) || nameCompact.includes(compact)));
+    });
+  }, [query]);
 
   useEffect(() => {
     const link = document.createElement("link");
@@ -1023,7 +1160,7 @@ export default function App() {
         {/* 3. KATALOG 3D */}
         <section id="catalog" className="relative z-20 h-[165vh] text-white">
           <div className="sticky top-0 flex h-dvh flex-col md:flex-row">
-            <div ref={setStage} className="relative h-[62%] cursor-grab active:cursor-grabbing md:h-full md:flex-1">
+            <div ref={setStage} className="relative h-[58%] cursor-grab active:cursor-grabbing md:h-full md:flex-1">
               <div className="pointer-events-none absolute inset-x-0 top-16 flex flex-col items-center gap-1.5 md:top-20">
                 <span className="rounded-full border border-white/15 bg-[#0B1120]/60 px-3.5 py-1 text-xs font-semibold backdrop-blur-xl">Tampak {side}</span>
                 {!touched && <span className="text-[11px] text-slate-300">Geser untuk memutar · cubit untuk zoom</span>}
@@ -1034,19 +1171,62 @@ export default function App() {
                 <button onClick={() => { goal.current = null; setAuto(!auto); }} aria-pressed={auto} className={`${btn} ${auto ? "bg-[#38BDF8]" : "bg-white/95 hover:bg-white"}`}>Auto-Rotate</button>
               </div>
             </div>
-            <div className="grid flex-1 grid-cols-2 content-center gap-2 p-3 md:w-96 md:flex-none md:grid-cols-1 md:p-8">
-              <div className="col-span-full flex items-center justify-between gap-2 md:block">
+
+            <div className="flex flex-1 flex-col justify-center gap-2 p-3 md:w-[400px] md:flex-none md:gap-2.5 md:p-8">
+              <div className="flex items-center justify-between gap-2 md:block">
                 <Title className="text-xl text-white sm:text-2xl md:text-5xl">Pilih seri.</Title>
-                <span className="truncate text-[11px] font-medium text-[#38BDF8] md:mt-1.5 md:block">Punggung: {previewPlayer.name} #{previewPlayer.no}</span>
+                <span className="truncate text-[11px] font-medium text-[#38BDF8] md:mt-1 md:block">Punggung: {previewPlayer.name} #{previewPlayer.no}</span>
               </div>
-              {SERIES.map((s) => (
-                <motion.button key={s.id} onClick={() => setActive(s)} aria-pressed={active.id === s.id} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
-                  className={`rounded-2xl border bg-white/[0.06] p-3 text-left text-white backdrop-blur-md ${active.id === s.id ? "border-[#38BDF8] bg-white/[0.12]" : "border-white/10"}`}>
-                  <span className="mb-1.5 block h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.base}, ${s.panel})` }} />
-                  <span className="block text-sm font-bold tracking-tight sm:text-base md:text-lg">{s.name}</span>
-                  <span className="text-[11px] text-slate-400">Series 0{s.id} • {s.edition}</span>
-                </motion.button>
-              ))}
+
+              {/* Kolom pencarian kode (BGS.001) atau nama seri dari Instagram */}
+              <div className="relative">
+                <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari kode (BGS.001) atau nama..."
+                  aria-label="Cari kode atau nama seri jersey"
+                  className="h-10 w-full rounded-full border border-white/15 bg-white/[0.08] pl-9 pr-9 text-xs text-white placeholder:text-slate-400 backdrop-blur-xl focus:border-[#38BDF8] focus:bg-white/[0.12] focus:outline-none sm:text-sm"
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery("")} aria-label="Hapus pencarian"
+                    className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-white/10 hover:text-white">
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span>{query.trim() ? `Hasil Pencarian (${visibleSeries.length})` : "Best Seller • Kode IG"}</span>
+                {!query.trim() && !active.bestSeller && (
+                  <span className="text-[#38BDF8]">Aktif: {active.code}</span>
+                )}
+              </div>
+
+              {visibleSeries.length > 0 ? (
+                <div className="grid max-h-[28vh] grid-cols-2 gap-2 overflow-y-auto pr-0.5 md:max-h-[48vh] md:grid-cols-1">
+                  {visibleSeries.map((s) => (
+                    <motion.button key={s.id} onClick={() => setActive(s)} aria-pressed={active.id === s.id} whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.98 }}
+                      className={`rounded-2xl border bg-white/[0.06] p-2.5 text-left text-white backdrop-blur-md transition sm:p-3 ${active.id === s.id ? "border-[#38BDF8] bg-white/[0.14]" : "border-white/10 hover:border-white/25"}`}>
+                      <span className="mb-1.5 block h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.base} 45%, ${s.panel} 75%, ${s.trim} 100%)` }} />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold tracking-wider text-[#38BDF8]">{s.code}</span>
+                        {s.bestSeller && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-semibold text-slate-300">BEST</span>}
+                      </div>
+                      <span className="mt-0.5 block truncate text-sm font-bold tracking-tight sm:text-base">{s.name}</span>
+                    </motion.button>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-center text-xs text-slate-300">
+                  <p>Kode atau seri <span className="font-semibold text-white">"{query}"</span> tidak ditemukan.</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Cek kode desain terbaru di Instagram {IG}</p>
+                  <button type="button" onClick={() => setQuery("")} className="mt-2.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#38BDF8] hover:bg-white/20">
+                    Tampilkan Best Seller
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>
